@@ -1,0 +1,153 @@
+/* ===== lite-baas Enterprise Design Tokens ===== */
+
+:root {
+  /* ---- Brand ---- */
+  --baas-primary: #1677ff;
+  --baas-primary-hover: #4096ff;
+  --baas-primary-active: #0958d9;
+  --baas-primary-bg: #e6f4ff;
+
+  /* ---- Sidebar ---- */
+  --baas-sidebar-width: 232px;
+  --baas-sidebar-bg: #001529;
+  --baas-sidebar-text: rgba(255, 255, 255, 0.65);
+  --baas-sidebar-text-active: #fff;
+  --baas-sidebar-item-hover: rgba(255, 255, 255, 0.08);
+  --baas-sidebar-item-active: #1677ff;
+
+  /* ---- Header ---- */
+  --baas-header-height: 56px;
+  --baas-header-bg: #fff;
+  --baas-header-border: #e8e8e8;
+
+  /* ---- Content ---- */
+  --baas-content-bg: #f5f5f5;
+  --baas-content-padding: 24px;
+
+  /* ---- Card ---- */
+  --baas-card-radius: 8px;
+  --baas-card-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03), 0 1px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px 0 rgba(0, 0, 0, 0.02);
+  --baas-card-shadow-hover: 0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 9px 28px 8px rgba(0, 0, 0, 0.05);
+
+  /* ---- Typography ---- */
+  --baas-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --baas-font-size-base: 14px;
+  --baas-font-size-lg: 16px;
+  --baas-font-size-xl: 20px;
+  --baas-font-size-xxl: 24px;
+
+  /* ---- Spacing ---- */
+  --baas-space-xs: 4px;
+  --baas-space-sm: 8px;
+  --baas-space-md: 16px;
+  --baas-space-lg: 24px;
+  --baas-space-xl: 32px;
+
+  /* ---- Border ---- */
+  --baas-border-color: #e8e8e8;
+  --baas-border-radius: 6px;
+
+  /* ---- Status Colors ---- */
+  --baas-success: #52c41a;
+  --baas-warning: #faad14;
+  --baas-danger: #ff4d4f;
+  --baas-info: #1677ff;
+
+  /* ---- Code ---- */
+  --baas-code-bg: #f5f5f5;
+  --baas-code-color: #c41d7f;
+}
+
+/* ===== Global Reset ===== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #app {
+  height: 100%;
+  font-family: var(--baas-font-family);
+  font-size: var(--baas-font-size-base);
+  color: #262626;
+  background: var(--baas-content-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: var(--baas-primary);
+  text-decoration: none;
+}
+
+code {
+  padding: 2px 6px;
+  font-family: 'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', Menlo, Courier, monospace;
+  font-size: 12px;
+  background: var(--baas-code-bg);
+  border-radius: 4px;
+  color: var(--baas-code-color);
+}
+
+/* ===== Scrollbar ===== */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a0a0a0;
+}
+
+/* ===== Page transitions ===== */
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+/* ===== Utility ===== */
+
+.text-muted {
+  color: #8c8c8c;
+}
+
+.text-sm {
+  font-size: 12px;
+}
+
+.mt-sm { margin-top: var(--baas-space-sm); }
+.mt-md { margin-top: var(--baas-space-md); }
+.mt-lg { margin-top: var(--baas-space-lg); }
+.mb-sm { margin-bottom: var(--baas-space-sm); }
+.mb-md { margin-bottom: var(--baas-space-md); }
+.mb-lg { margin-bottom: var(--baas-space-lg); }
+
+.flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.flex-center {
+  display: flex;
+  align-items: center;
+}

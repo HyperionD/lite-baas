@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -la /media/sac01700/data/project/)",
+      "Read(//media/sac01700/data/project/**)",
+      "Bash(go mod *)",
+      "Read(//usr/**)",
+      "Read(//usr/local/go/**)",
+      "Read(//snap/**)",
+      "Bash(cat > *)",
+      "Bash(apt list *)",
+      "Bash(dpkg -l)",
+      "Bash(cat /proc/version && uname -a)",
+      "Read(//proc/**)",
+      "Bash(snap list *)",
+      "Bash(apt-cache search *)",
+      "Bash(apt-cache show *)",
+      "Bash(sudo apt-get install -y golang-1.18-go)",
+      "Bash(curl -sL https://go.dev/dl/go1.21.13.linux-arm64.tar.gz -o /tmp/go.tar.gz)",
+      "Bash(curl -sI https://go.dev/dl/)",
+      "Bash(curl -sL --connect-timeout 10 https://go.dev/dl/go1.21.13.linux-arm64.tar.gz -o /tmp/go.tar.gz)",
+      "Read(//tmp/**)",
+      "Bash(tar -C /home/sac01700 -xzf /tmp/go.tar.gz)",
+      "Bash(/home/sac01700/go/bin/go version *)",
+      "Bash(npx vue-tsc *)",
+      "Bash(npm run *)",
+      "Bash(PORT=8080 DB_PATH=/media/sac01700/data/project/lite-baas/data/lite-baas.db /media/sac01700/data/project/lite-baas/bin/lite-baas)",
+      "Bash(curl -s -X POST http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' -d '{\"username\":\"admin\",\"password\":\"admin123\"}')",
+      "Bash(python3 -m json.tool)",
+      "Bash(kill %1)",
+      "Bash(go build *)",
+      "Bash(PORT=8080 DB_PATH=data/lite-baas.db ./bin/lite-baas)",
+      "Bash(pkill -f lite-baas)",
+      "Bash(fuser -k 8080/tcp)"
+    ],
+    "additionalDirectories": [
+      "/media/sac01700/data/project/lite-baas"
+    ]
+  }
+}
