@@ -1,27 +1,35 @@
 package handler
 
 import (
+	"database/sql"
 	"fmt"
 	"strconv"
 	"strings"
 
+	"lite-baas/internal/database"
 	"lite-baas/internal/models"
 	"lite-baas/internal/repository"
 	appErr "lite-baas/pkg/errors"
+	"lite-baas/pkg/dbutil"
 
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
 )
 
-// CollectionHandler 数据表管理 HTTP 处理器，包含 Schema 相关的业务逻辑。
+// systemTableNames 系统表名黑名单，防止用户表与系统表冲突。
+var systemTableNames = map[string]bool{
+	"projects": true, "collections": true, "fields": true,
+	"organizations": true, "users": true, "roles": true,
+	"menus": true, "pages": true,
+}
+
+// CollectionHandler 数据表管理 HTTP 处理器。
 type CollectionHandler struct {
 	collectionRepo *repository.CollectionRepo
 	fieldRepo      *repository.FieldRepo
-	db             *gorm.DB
+	db             *sql.DB
 }
 
-// NewCollectionHandler 创建 CollectionHandler 实例。
-func NewCollectionHandler(db *gorm.DB, cr *repository.CollectionRepo, fr *repository.FieldRepo) *CollectionHandler {
+func NewCollectionHandler(db *sql.DB, cr *repository.CollectionRepo, fr *repository.FieldRepo) *CollectionHandler {
 	return &CollectionHandler{
 		collectionRepo: cr,
 		fieldRepo:      fr,
@@ -29,60 +37,48 @@ func NewCollectionHandler(db *gorm.DB, cr *repository.CollectionRepo, fr *reposi
 	}
 }
 
-// Create 创建数据表 POST /api/v1/projects/:pid/collections
+// Create 创建数据表 POST /api/v1/collections
 func (h *CollectionHandler) Create(c *gin.Context) {
-	pid, err := strconv.ParseUint(c.Param("pid"), 10, 64)
-	if err != nil {
-		RespondError(c, err)
-		return
-	}
-
 	var req models.CreateCollectionReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		RespondError(c, err)
 		return
 	}
 
-	// 校验表名合法性（含去重）
 	if err := validateTableName(req.TableName); err != nil {
 		RespondError(c, err)
 		return
 	}
 
-	// 检查同项目下表名是否重复
-	existing, err := h.collectionRepo.FindByTableName(uint(pid), req.TableName)
-	if err != nil && err != gorm.ErrRecordNotFound {
+	existing, err := h.collectionRepo.FindByTableName(req.TableName)
+	if err != nil && err != sql.ErrNoRows {
 		RespondError(c, appErr.Internal("校验表名失败"))
 		return
 	}
 	if existing != nil {
-		RespondError(c, appErr.Conflict("该项目下表名已存在"))
+		RespondError(c, appErr.Conflict("表名已存在"))
 		return
 	}
 
-	// API 路径默认使用表名
 	apiSlug := req.APISlug
 	if apiSlug == "" {
 		apiSlug = req.TableName
 	}
 
-	// 验证字段定义
 	if err := validateFields(req.Fields); err != nil {
 		RespondError(c, err)
 		return
 	}
 
-	// 物理表名直接使用用户输入（经过校验）
 	tableName := req.TableName
 
-	// 构建 Field 模型
 	fields := make([]models.Field, len(req.Fields))
 	for i, f := range req.Fields {
 		fields[i] = models.Field{
 			Name:         f.Name,
-			ColumnName:   f.Name, // SQLite 支持 Unicode 列名
+			ColumnName:   f.Name,
 			FieldType:    f.FieldType,
-			Required:     f.Required,
+			Required:     true,
 			Unique:       f.Unique,
 			DefaultValue: f.DefaultValue,
 			MaxLength:    f.MaxLength,
@@ -94,35 +90,39 @@ func (h *CollectionHandler) Create(c *gin.Context) {
 		}
 	}
 
-	// 生成并执行建表 DDL
 	ddl := generateCreateTableSQL(tableName, fields)
-	if err := h.db.Exec(ddl).Error; err != nil {
+	if _, err := h.db.Exec(ddl); err != nil {
 		RespondError(c, appErr.Internal(fmt.Sprintf("创建数据表失败: %v", err)))
 		return
 	}
 
-	// 在事务中写入 Collection 和 Fields 记录
 	collection := &models.Collection{
-		ProjectID:   uint(pid),
 		DbTableName: tableName,
 		APISlug:     apiSlug,
 		Description: req.Description,
 	}
 
-	err = h.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(collection).Error; err != nil {
+	err = dbutil.WithTx(database.DB, func(tx *sql.Tx) error {
+		res, err := tx.Exec(
+			"INSERT INTO collections (table_name, api_slug, description, is_system, created_at, updated_at) VALUES (?, ?, ?, 0, datetime('now'), datetime('now'))",
+			collection.DbTableName, collection.APISlug, collection.Description,
+		)
+		if err != nil {
 			return err
 		}
+		id, _ := res.LastInsertId()
+		collection.ID = uint(id)
+
+		// 在同一个事务内批量插入字段
 		for i := range fields {
 			fields[i].CollectionID = collection.ID
 		}
-		if err := tx.Create(&fields).Error; err != nil {
+		if err := batchCreateFieldsTx(tx, fields); err != nil {
 			return err
 		}
 		return nil
 	})
 	if err != nil {
-		// 回滚：删除已创建的物理表
 		h.db.Exec(fmt.Sprintf("DROP TABLE IF EXISTS %s", tableName))
 		RespondError(c, appErr.Conflict("数据表已存在"))
 		return
@@ -132,14 +132,9 @@ func (h *CollectionHandler) Create(c *gin.Context) {
 	Created(c, collection)
 }
 
-// List 列出项目下所有数据表 GET /api/v1/projects/:pid/collections
+// List 列出所有数据表 GET /api/v1/collections
 func (h *CollectionHandler) List(c *gin.Context) {
-	pid, err := strconv.ParseUint(c.Param("pid"), 10, 64)
-	if err != nil {
-		RespondError(c, err)
-		return
-	}
-	collections, err := h.collectionRepo.FindAll(uint(pid))
+	collections, err := h.collectionRepo.FindAll()
 	if err != nil {
 		RespondError(c, appErr.Internal("获取数据表列表失败"))
 		return
@@ -147,7 +142,7 @@ func (h *CollectionHandler) List(c *gin.Context) {
 	Success(c, collections)
 }
 
-// Get 获取单个数据表 GET /api/v1/projects/:pid/collections/:cid
+// Get 获取单个数据表 GET /api/v1/collections/:cid
 func (h *CollectionHandler) Get(c *gin.Context) {
 	cid, err := strconv.ParseUint(c.Param("cid"), 10, 64)
 	if err != nil {
@@ -156,7 +151,7 @@ func (h *CollectionHandler) Get(c *gin.Context) {
 	}
 	collection, err := h.collectionRepo.FindByID(uint(cid))
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if err == sql.ErrNoRows {
 			RespondError(c, appErr.NotFound("数据表"))
 		} else {
 			RespondError(c, appErr.Internal("获取数据表失败"))
@@ -166,7 +161,7 @@ func (h *CollectionHandler) Get(c *gin.Context) {
 	Success(c, collection)
 }
 
-// Update 更新数据表元数据 PUT /api/v1/projects/:pid/collections/:cid
+// Update 更新数据表元数据 PUT /api/v1/collections/:cid
 func (h *CollectionHandler) Update(c *gin.Context) {
 	cid, err := strconv.ParseUint(c.Param("cid"), 10, 64)
 	if err != nil {
@@ -176,7 +171,7 @@ func (h *CollectionHandler) Update(c *gin.Context) {
 
 	collection, err := h.collectionRepo.FindByID(uint(cid))
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if err == sql.ErrNoRows {
 			RespondError(c, appErr.NotFound("数据表"))
 		} else {
 			RespondError(c, appErr.Internal("获取数据表失败"))
@@ -204,7 +199,7 @@ func (h *CollectionHandler) Update(c *gin.Context) {
 	Success(c, collection)
 }
 
-// Delete 删除数据表并 DROP 对应的物理表 DELETE /api/v1/projects/:pid/collections/:cid
+// Delete 删除数据表并 DROP 对应的物理表 DELETE /api/v1/collections/:cid
 func (h *CollectionHandler) Delete(c *gin.Context) {
 	cid, err := strconv.ParseUint(c.Param("cid"), 10, 64)
 	if err != nil {
@@ -214,7 +209,7 @@ func (h *CollectionHandler) Delete(c *gin.Context) {
 
 	collection, err := h.collectionRepo.FindByID(uint(cid))
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if err == sql.ErrNoRows {
 			RespondError(c, appErr.NotFound("数据表"))
 		} else {
 			RespondError(c, appErr.Internal("获取数据表失败"))
@@ -222,14 +217,11 @@ func (h *CollectionHandler) Delete(c *gin.Context) {
 		return
 	}
 
-	// 在事务中：先删字段记录，再删集合记录
-	err = h.db.Transaction(func(tx *gorm.DB) error {
-		// 删除关联的字段记录
-		if err := tx.Where("collection_id = ?", collection.ID).Delete(&models.Field{}).Error; err != nil {
+	err = dbutil.WithTx(database.DB, func(tx *sql.Tx) error {
+		if _, err := tx.Exec("DELETE FROM fields WHERE collection_id = ?", collection.ID); err != nil {
 			return err
 		}
-		// 删除集合记录
-		if err := tx.Delete(&models.Collection{}, collection.ID).Error; err != nil {
+		if _, err := tx.Exec("DELETE FROM collections WHERE id = ?", collection.ID); err != nil {
 			return err
 		}
 		return nil
@@ -239,12 +231,11 @@ func (h *CollectionHandler) Delete(c *gin.Context) {
 		return
 	}
 
-	// 删除物理表
 	h.db.Exec(fmt.Sprintf("DROP TABLE IF EXISTS %s", collection.DbTableName))
 	NoContent(c)
 }
 
-// validateFields 校验字段定义：检查重复名称和保留字。
+// validateFields 校验字段定义。
 func validateFields(fields []models.CreateFieldReq) error {
 	names := make(map[string]bool)
 	for _, f := range fields {
@@ -253,44 +244,33 @@ func validateFields(fields []models.CreateFieldReq) error {
 		}
 		names[f.Name] = true
 
-		colName := strings.ToLower(f.Name)
-		if isReserved(colName) {
+		if isReserved(strings.ToLower(f.Name)) {
 			return appErr.BadRequest(fmt.Sprintf("字段名是系统保留字: %s", f.Name))
 		}
 	}
 	return nil
 }
 
-// validateTableName 校验表名是否符合 SQLite 规范。
-// 规则：允许中文字符，不允许空白和 SQL 特殊字符，不能以数字开头。
 func validateTableName(name string) error {
-	// 长度检查
 	if len(name) < 1 || len(name) > 128 {
 		return appErr.BadRequest("表名长度必须在 1-128 个字符之间")
 	}
-
-	// 允许 Unicode 字符（含中文），禁止空白字符和 SQL 注入敏感字符
-	// 规则：不含空白字符、分号、单引号、双引号、反斜杠
 	if strings.ContainsAny(name, " \t\n\r\f\v;'\"\\") {
 		return appErr.BadRequest("表名不能包含空白字符、引号、分号或反斜杠")
 	}
-
-	// 不能以数字开头
-	firstByte := name[0]
-	if firstByte >= '0' && firstByte <= '9' {
+	if firstByte := name[0]; firstByte >= '0' && firstByte <= '9' {
 		return appErr.BadRequest("表名不能以数字开头")
 	}
-
-	// 检查 SQLite 保留前缀
 	lower := strings.ToLower(name)
 	if strings.HasPrefix(lower, "sqlite_") {
 		return appErr.BadRequest("表名不能以 'sqlite_' 开头（SQLite 保留前缀）")
 	}
-
+	if systemTableNames[lower] {
+		return appErr.BadRequest(fmt.Sprintf("表名 '%s' 与系统表冲突，请使用其他名称", name))
+	}
 	return nil
 }
 
-// systemField 表示系统自动生成的字段。
 type systemField struct {
 	Name       string `json:"name"`
 	ColumnName string `json:"column_name"`
@@ -298,7 +278,6 @@ type systemField struct {
 	IsSystem   bool   `json:"is_system"`
 }
 
-// enrichWithSystemFields 在返回数据表信息时附带系统字段的描述。
 func enrichWithSystemFields(c *models.Collection) map[string]any {
 	sysFields := []systemField{
 		{Name: "id", ColumnName: "id", FieldType: "integer", IsSystem: true},
@@ -307,7 +286,40 @@ func enrichWithSystemFields(c *models.Collection) map[string]any {
 		{Name: "删除标记", ColumnName: "_deleted_at", FieldType: "datetime", IsSystem: true},
 	}
 	return map[string]any{
-		"collection":   c,
+		"collection":    c,
 		"system_fields": sysFields,
 	}
+}
+
+// batchCreateFieldsTx 在事务内批量插入字段。
+func batchCreateFieldsTx(tx *sql.Tx, fields []models.Field) error {
+	if len(fields) == 0 {
+		return nil
+	}
+	stmt, err := tx.Prepare(
+		"INSERT INTO fields (collection_id, name, column_name, field_type, required, \"unique\", default_value, max_length, sort_order, is_indexed, created_at, updated_at) " +
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))",
+	)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+	for _, f := range fields {
+		required := 0
+		if f.Required {
+			required = 1
+		}
+		unique := 0
+		if f.Unique {
+			unique = 1
+		}
+		isIndexed := 0
+		if f.IsIndexed {
+			isIndexed = 1
+		}
+		if _, err := stmt.Exec(f.CollectionID, f.Name, f.ColumnName, f.FieldType, required, unique, f.DefaultValue, f.MaxLength, f.SortOrder, isIndexed); err != nil {
+			return err
+		}
+	}
+	return nil
 }

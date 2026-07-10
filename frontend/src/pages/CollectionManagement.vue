@@ -1,0 +1,776 @@
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, Refresh, Delete, Edit, Search } from '@element-plus/icons-vue'
+import {
+  listCollections, createCollection, getCollection, updateCollection, deleteCollection,
+  addField, updateField, deleteField,
+  listData, createData, updateData as updateDataApi, deleteData as deleteDataApi,
+} from '../api'
+
+// ===== 集合管理 =====
+const collections = ref<any[]>([])
+const collectionsLoading = ref(false)
+const activeCollectionId = ref<number | null>(null)
+
+const activeCollection = computed(() => {
+  return collections.value.find(c => c.id === activeCollectionId.value) || null
+})
+
+async function fetchCollections() {
+  collectionsLoading.value = true
+  try {
+    const res = await listCollections()
+    collections.value = res.data || []
+  } catch {
+    ElMessage.error('获取数据表列表失败')
+  } finally {
+    collectionsLoading.value = false
+  }
+}
+
+// ===== 创建集合对话框 =====
+const createDialogVisible = ref(false)
+const createForm = ref({
+  table_name: '',
+  api_slug: '',
+  description: '',
+  fields: [{ name: '', field_type: 'text', default_value: '' }] as any[],
+})
+
+function addFieldRow() {
+  createForm.value.fields.push({ name: '', field_type: 'text', default_value: '' })
+}
+
+const typeDefaults: Record<string, string> = {
+  text: '', integer: '0', real: '0.0',
+  boolean: '0', time: '0', blob: '',
+}
+
+function onFieldTypeChange(row: any) {
+  row.default_value = typeDefaults[row.field_type] ?? ''
+}
+function onFieldAddTypeChange() {
+  fieldAddForm.value.default_value = typeDefaults[fieldAddForm.value.field_type] ?? ''
+}
+
+function removeFieldRow(index: number) {
+  createForm.value.fields.splice(index, 1)
+}
+
+async function handleCreateCollection() {
+  try {
+    await createCollection(createForm.value)
+    ElMessage.success('数据表创建成功')
+    createDialogVisible.value = false
+    createForm.value = {
+      table_name: '', api_slug: '', description: '',
+      fields: [{ name: '', field_type: 'text', default_value: '' }],
+    }
+    fetchCollections()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.error?.message || '创建失败')
+  }
+}
+
+// ===== 编辑集合对话框 =====
+const editDialogVisible = ref(false)
+const editForm = ref({ api_slug: '', description: '' })
+const editFields = ref<any[]>([])
+const editingCollectionId = ref<number | null>(null)
+const editNewField = ref({ name: '', field_type: 'text', default_value: '' })
+
+function openEditDialog(col: any) {
+  editingCollectionId.value = col.id
+  activeCollectionId.value = col.id  // 确保选中该集合
+  editForm.value = { api_slug: col.api_slug || '', description: col.description || '' }
+  editFields.value = (col.fields || []).map((f: any) => ({ ...f }))
+  editNewField.value = { name: '', field_type: 'text', default_value: '' }
+  editDialogVisible.value = true
+}
+
+function onEditNewFieldTypeChange() {
+  editNewField.value.default_value = typeDefaults[editNewField.value.field_type] ?? ''
+}
+
+async function handleAddFieldInEdit() {
+  if (!editingCollectionId.value || !editNewField.value.name) return
+  try {
+    await addField(editingCollectionId.value, editNewField.value)
+    ElMessage.success('字段已添加')
+    // 刷新字段列表
+    await refreshActiveCollection()
+    editFields.value = (activeCollection.value?.fields || []).map((f: any) => ({ ...f }))
+    editNewField.value = { name: '', field_type: 'text', default_value: '' }
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.error?.message || '添加字段失败')
+  }
+}
+
+async function handleDeleteFieldInEdit(f: any) {
+  if (!editingCollectionId.value) return
+  try {
+    await ElMessageBox.confirm(`确定要删除字段 "${f.name}" 吗？`, '删除确认', {
+      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
+    })
+    await deleteField(editingCollectionId.value, f.id)
+    ElMessage.success('字段已删除')
+    editFields.value = editFields.value.filter(ef => ef.id !== f.id)
+    await refreshActiveCollection()
+  } catch { /* cancelled */ }
+}
+
+async function handleUpdateCollection() {
+  if (!editingCollectionId.value) return
+  try {
+    await updateCollection(editingCollectionId.value, editForm.value)
+    ElMessage.success('数据表更新成功')
+    editDialogVisible.value = false
+    fetchCollections()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.error?.message || '更新失败')
+  }
+}
+
+async function handleDeleteCollection(col: any) {
+  try {
+    await ElMessageBox.confirm(`确定要删除数据表 "${col.table_name}" 吗？所有数据将丢失。`, '删除确认', {
+      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
+    })
+    await deleteCollection(col.id)
+    ElMessage.success('数据表已删除')
+    if (activeCollectionId.value === col.id) {
+      activeCollectionId.value = null
+    }
+    fetchCollections()
+  } catch { /* cancelled */ }
+}
+
+function selectCollection(col: any) {
+  activeCollectionId.value = col.id
+  dataPage.value = 1
+  fetchData()
+}
+
+// ===== 字段管理 =====
+const fieldAddDialogVisible = ref(false)
+const fieldAddForm = ref({ name: '', field_type: 'text', default_value: '' })
+const fieldEditDialogVisible = ref(false)
+const fieldEditForm = ref({ name: '', default_value: '' })
+const editingFieldId = ref<number | null>(null)
+
+async function handleAddField() {
+  if (!activeCollectionId.value) return
+  try {
+    await addField(activeCollectionId.value, fieldAddForm.value)
+    ElMessage.success('字段已添加')
+    fieldAddDialogVisible.value = false
+    fieldAddForm.value = { name: '', field_type: 'text', default_value: '' }
+    await refreshActiveCollection()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.error?.message || '添加字段失败')
+  }
+}
+
+function openFieldEdit(field: any) {
+  editingFieldId.value = field.id
+  fieldEditForm.value = { name: field.name, default_value: field.default_value || '' }
+  fieldEditDialogVisible.value = true
+}
+
+async function handleUpdateField() {
+  if (!editingFieldId.value || !activeCollectionId.value) return
+  try {
+    await updateField(activeCollectionId.value, editingFieldId.value, fieldEditForm.value)
+    ElMessage.success('字段已更新')
+    fieldEditDialogVisible.value = false
+    refreshActiveCollection()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.error?.message || '更新字段失败')
+  }
+}
+
+async function handleDeleteField(fieldId: number) {
+  if (!activeCollectionId.value) return
+  try {
+    await ElMessageBox.confirm('确定要删除该字段吗？数据将丢失。', '删除确认', {
+      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
+    })
+    await deleteField(activeCollectionId.value, fieldId)
+    ElMessage.success('字段已删除')
+    refreshActiveCollection()
+  } catch { /* cancelled */ }
+}
+
+async function refreshActiveCollection() {
+  if (!activeCollectionId.value) return
+  try {
+    const res = await getCollection(activeCollectionId.value)
+    const idx = collections.value.findIndex(c => c.id === activeCollectionId.value)
+    if (idx >= 0) collections.value[idx] = res.data
+  } catch { /* ignore */ }
+}
+
+// ===== 数据浏览 =====
+const dataRows = ref<any[]>([])
+const dataTotal = ref(0)
+const dataPage = ref(1)
+const dataPageSize = ref(20)
+const dataLoading = ref(false)
+const dataSearch = ref('')
+
+const apiSlug = computed(() => activeCollection.value?.api_slug || '')
+
+async function fetchData() {
+  if (!activeCollection.value) return
+  dataLoading.value = true
+  try {
+    const params: Record<string, any> = { page: dataPage.value, page_size: dataPageSize.value }
+    if (dataSearch.value) {
+      // 对第一个字符串类型字段做模糊搜索
+      const firstStr = activeCollection.value.fields?.find((f: any) => f.field_type === 'text')
+      if (firstStr) {
+        params[`${firstStr.column_name}__contains`] = dataSearch.value
+      }
+    }
+    const res = await listData(apiSlug.value, params)
+    dataRows.value = res.data || []
+    dataTotal.value = res.meta?.total || 0
+  } catch (e: any) {
+    ElMessage.error('获取数据失败')
+  } finally {
+    dataLoading.value = false
+  }
+}
+
+// ===== 数据 CRUD 对话框 =====
+const dataDialogVisible = ref(false)
+const dataDialogTitle = ref('创建记录')
+const dataForm = ref<Record<string, any>>({})
+const editingDataId = ref<number | null>(null)
+
+function openCreateData() {
+  editingDataId.value = null
+  dataDialogTitle.value = '创建记录'
+  dataForm.value = {}
+  // 时间字段默认值为当前时间戳
+  if (activeCollection.value?.fields) {
+    const now = Math.floor(Date.now() / 1000)
+    for (const f of activeCollection.value.fields) {
+      if (f.field_type === 'time') {
+        dataForm.value[f.column_name] = now
+      }
+    }
+  }
+  dataDialogVisible.value = true
+}
+
+// 时间戳格式化
+function formatTimestamp(ts: any): string {
+  if (!ts || ts === 0) return ''
+  const n = typeof ts === 'string' ? parseInt(ts, 10) : Number(ts)
+  if (!n || isNaN(n)) return String(ts)
+  const d = new Date(n * 1000)
+  const pad = (v: number) => String(v).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
+function timeFieldValue(columnName: string): any {
+  const ts = dataForm.value[columnName]
+  if (!ts || ts === 0) return null
+  const n = typeof ts === 'string' ? parseInt(ts, 10) : Number(ts)
+  if (!n || isNaN(n)) return null
+  // el-date-picker with value-format="x" expects milliseconds
+  return n * 1000
+}
+
+function onTimeFieldChange(columnName: string, date: any) {
+  // el-date-picker with value-format="x" returns Unix milliseconds or null
+  dataForm.value[columnName] = date ? Math.floor(Number(date) / 1000) : 0
+}
+
+function openViewData(row: any) {
+  editingDataId.value = row.id
+  dataDialogTitle.value = '查看记录'
+  dataForm.value = { ...row }
+  dataDialogVisible.value = true
+}
+
+function openEditData(row: any) {
+  editingDataId.value = row.id
+  dataDialogTitle.value = '编辑记录'
+  dataForm.value = { ...row }
+  dataDialogVisible.value = true
+}
+
+async function handleSaveData() {
+  if (!apiSlug.value) return
+  try {
+    // 过滤掉系统字段
+    const payload: Record<string, any> = {}
+    for (const key of Object.keys(dataForm.value)) {
+      if (!['id', 'created_at', 'updated_at', '_deleted_at'].includes(key)) {
+        payload[key] = dataForm.value[key]
+      }
+    }
+
+    if (editingDataId.value) {
+      await updateDataApi(apiSlug.value, editingDataId.value, payload)
+      ElMessage.success('记录已更新')
+    } else {
+      await createData(apiSlug.value, payload)
+      ElMessage.success('记录已创建')
+    }
+    dataDialogVisible.value = false
+    fetchData()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.error?.message || '操作失败')
+  }
+}
+
+async function handleDeleteData(id: number) {
+  if (!apiSlug.value) return
+  try {
+    await ElMessageBox.confirm('确定要删除该记录吗？', '删除确认', {
+      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
+    })
+    await deleteDataApi(apiSlug.value, id)
+    ElMessage.success('记录已删除')
+    fetchData()
+  } catch { /* cancelled */ }
+}
+
+// ===== Schema 信息 =====
+const schemaDialogVisible = ref(false)
+const systemFields = [
+  { name: 'id', column_name: 'id', field_type: 'integer', is_system: true },
+  { name: '创建时间', column_name: 'created_at', field_type: 'datetime', is_system: true },
+  { name: '更新时间', column_name: 'updated_at', field_type: 'datetime', is_system: true },
+  { name: '删除标记', column_name: '_deleted_at', field_type: 'datetime', is_system: true },
+]
+
+const apiBaseURL = computed(() => {
+  return `/api/v1/data/${apiSlug.value}`
+})
+
+onMounted(() => {
+  fetchCollections()
+})
+</script>
+
+<template>
+  <div class="cm-page">
+    <!-- 顶部标题 -->
+      <div class="page-header">
+        <h2 class="page-header-title">数据表管理</h2>
+        <el-button type="primary" :icon="Plus" @click="createDialogVisible = true">创建数据表</el-button>
+      </div>
+
+    <!-- 内容区 -->
+    <div class="cm-body">
+      <!-- 左侧：集合列表 -->
+      <div class="cm-left">
+        <div class="cm-left-header">
+          <span class="cm-left-title">数据表列表</span>
+          <el-button size="small" text :icon="Refresh" @click="fetchCollections" :loading="collectionsLoading" />
+        </div>
+        <el-scrollbar height="calc(100vh - 200px)">
+          <div v-if="!collections.length && !collectionsLoading" class="cm-empty">暂无数据表，点击上方按钮创建</div>
+          <div
+            v-for="col in collections"
+            :key="col.id"
+            class="cm-col-item"
+            :class="{ active: activeCollectionId === col.id }"
+            @click="selectCollection(col)"
+          >
+            <div class="cm-col-name">{{ col.table_name }}</div>
+            <div class="cm-col-meta">{{ col.fields?.length || 0 }} 个字段</div>
+            <div class="cm-col-actions">
+              <el-button size="small" text :icon="Edit" @click.stop="openEditDialog(col)" />
+              <el-button size="small" text type="danger" :icon="Delete" @click.stop="handleDeleteCollection(col)" />
+            </div>
+          </div>
+        </el-scrollbar>
+      </div>
+
+      <!-- 右侧：详情 + 数据 -->
+      <div class="cm-right">
+        <template v-if="activeCollection">
+          <div class="cm-detail-header">
+            <div>
+              <h3>{{ activeCollection.table_name }}</h3>
+              <span class="cm-api-slug">API: {{ apiBaseURL }}</span>
+            </div>
+            <div style="display:flex;gap:8px">
+              <el-button size="small" @click="schemaDialogVisible = true">Schema</el-button>
+              <el-button size="small" @click="fieldAddDialogVisible = true" :icon="Plus">添加字段</el-button>
+            </div>
+          </div>
+
+          <!-- 字段列表 -->
+          <div class="cm-field-list">
+            <el-tag v-for="f in activeCollection.fields" :key="f.id" size="small" style="margin:2px;cursor:pointer"
+              @click="openFieldEdit(f)">
+              {{ f.name }} <span style="color:#8c8c8c">({{ f.field_type }})</span>
+            </el-tag>
+            <el-tag v-for="f in systemFields" :key="f.column_name" size="small" type="info" style="margin:2px">
+              {{ f.name }} (系统)
+            </el-tag>
+          </div>
+
+          <!-- 数据操作栏 -->
+          <div class="cm-data-toolbar">
+            <el-input v-model="dataSearch" placeholder="搜索..." size="small" style="width:200px" clearable
+              @keyup.enter="fetchData" @clear="fetchData">
+              <template #prefix><el-icon><Search /></el-icon></template>
+            </el-input>
+            <div style="display:flex;gap:8px">
+              <el-button size="small" :icon="Refresh" @click="fetchData" :loading="dataLoading" />
+              <el-button size="small" type="primary" :icon="Plus" @click="openCreateData">创建记录</el-button>
+            </div>
+          </div>
+
+          <!-- 数据表格 -->
+          <el-table v-loading="dataLoading" :data="dataRows" stripe border size="small"
+            style="flex:1;min-height:0" max-height="calc(100vh - 380px)">
+            <el-table-column type="index" width="50" label="#" />
+            <el-table-column v-for="f in activeCollection.fields" :key="f.id" :label="f.name" min-width="120">
+              <template #default="{ row }">
+                <span v-if="f.field_type === 'time'">{{ formatTimestamp(row[f.column_name]) }}</span>
+                <span v-else-if="f.field_type === 'boolean'">{{ row[f.column_name] === 0 ? '否' : '是' }}</span>
+                <span v-else>{{ row[f.column_name] }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="created_at" label="创建时间" width="160" />
+            <el-table-column label="操作" width="160" fixed="right">
+              <template #default="{ row }">
+                <el-button size="small" link @click="openViewData(row)">查看</el-button>
+                <el-button size="small" link @click="openEditData(row)">编辑</el-button>
+                <el-button size="small" link type="danger" @click="handleDeleteData(row.id)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+
+          <!-- 分页 -->
+          <div class="cm-pagination">
+            <el-pagination v-model:current-page="dataPage" v-model:page-size="dataPageSize"
+              :total="dataTotal" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
+              small @change="fetchData" />
+          </div>
+        </template>
+
+        <!-- 未选择集合 -->
+        <div v-else class="cm-no-selection">
+          <p>选择一个数据表查看详情和数据</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 创建集合对话框 -->
+    <el-dialog v-model="createDialogVisible" title="创建数据表" width="600px" destroy-on-close>
+      <el-form label-width="100px">
+        <el-form-item label="表名" required>
+          <el-input v-model="createForm.table_name" maxlength="128" placeholder="支持中文，如：用户表" />
+        </el-form-item>
+        <el-form-item label="API路径">
+          <el-input v-model="createForm.api_slug" maxlength="128" placeholder="默认同表名" />
+        </el-form-item>
+        <el-form-item label="描述">
+          <el-input v-model="createForm.description" type="textarea" :rows="2" />
+        </el-form-item>
+        <el-form-item label="字段定义">
+          <div style="width:100%">
+            <div v-for="(f, i) in createForm.fields" :key="i" style="display:flex;gap:8px;margin-bottom:4px">
+              <el-input v-model="f.name" placeholder="字段名" size="small" style="flex:2" />
+              <el-select v-model="f.field_type" size="small" style="flex:1" @change="onFieldTypeChange(f)">
+                <el-option label="文本" value="text" />
+                <el-option label="整数" value="integer" />
+                <el-option label="浮点数" value="real" />
+                <el-option label="布尔" value="boolean" />
+                <el-option label="时间" value="time" />
+                <el-option label="二进制" value="blob" />
+              </el-select>
+              <el-input v-model="f.default_value" placeholder="默认值" size="small" style="flex:1" />
+              <el-button size="small" text type="danger" @click="removeFieldRow(i)" :disabled="createForm.fields.length <= 1">×</el-button>
+            </div>
+            <el-button size="small" text @click="addFieldRow">+ 添加字段</el-button>
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="createDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleCreateCollection" :disabled="!createForm.table_name">创建</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 编辑集合对话框 -->
+    <el-dialog v-model="editDialogVisible" title="编辑数据表" width="580px" destroy-on-close>
+      <el-form label-width="100px">
+        <el-form-item label="API路径">
+          <el-input v-model="editForm.api_slug" maxlength="128" />
+        </el-form-item>
+        <el-form-item label="描述">
+          <el-input v-model="editForm.description" type="textarea" :rows="2" />
+        </el-form-item>
+        <el-form-item label="字段管理">
+          <div style="width:100%">
+            <div v-for="(f, i) in editFields" :key="i" style="display:flex;gap:8px;margin-bottom:4px;align-items:center">
+              <span style="flex:2;font-size:13px">{{ f.name }}</span>
+              <el-tag size="small" type="info">{{ f.field_type }}</el-tag>
+              <span style="font-size:12px;color:#8c8c8c;flex:1;text-align:right">{{ f.default_value || '类型默认' }}</span>
+              <el-button size="small" text type="danger" @click="handleDeleteFieldInEdit(f)">删除</el-button>
+            </div>
+            <!-- 内联添加字段 -->
+            <div style="display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1px dashed #e8e8e8">
+              <el-input v-model="editNewField.name" placeholder="字段名" size="small" style="flex:2" />
+              <el-select v-model="editNewField.field_type" size="small" style="flex:1" @change="onEditNewFieldTypeChange">
+                <el-option label="文本" value="text" />
+                <el-option label="整数" value="integer" />
+                <el-option label="浮点数" value="real" />
+                <el-option label="布尔" value="boolean" />
+                <el-option label="时间" value="time" />
+                <el-option label="二进制" value="blob" />
+              </el-select>
+              <el-input v-model="editNewField.default_value" placeholder="默认值" size="small" style="flex:1" />
+              <el-button size="small" type="primary" :disabled="!editNewField.name" @click="handleAddFieldInEdit">添加</el-button>
+            </div>
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleUpdateCollection">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 添加字段对话框 -->
+    <el-dialog v-model="fieldAddDialogVisible" title="添加字段" width="480px" destroy-on-close>
+      <el-form label-width="80px">
+        <el-form-item label="字段名" required>
+          <el-input v-model="fieldAddForm.name" placeholder="如：姓名" />
+        </el-form-item>
+        <el-form-item label="类型" required>
+          <el-select v-model="fieldAddForm.field_type" style="width:100%" @change="onFieldAddTypeChange">
+            <el-option label="文本" value="text" />
+            <el-option label="整数" value="integer" />
+            <el-option label="浮点数" value="real" />
+            <el-option label="布尔" value="boolean" />
+            <el-option label="时间" value="time" />
+            <el-option label="二进制" value="blob" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="默认值">
+          <el-input v-model="fieldAddForm.default_value" placeholder="留空使用类型默认值" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="fieldAddDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleAddField" :disabled="!fieldAddForm.name">添加</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 编辑字段对话框 -->
+    <el-dialog v-model="fieldEditDialogVisible" title="编辑字段" width="480px" destroy-on-close>
+      <el-form label-width="80px">
+        <el-form-item label="字段名">
+          <el-input v-model="fieldEditForm.name" />
+        </el-form-item>
+        <el-form-item label="默认值">
+          <el-input v-model="fieldEditForm.default_value" placeholder="留空使用类型默认值" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="fieldEditDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleUpdateField">保存</el-button>
+        <el-button v-if="editingFieldId" type="danger" @click="handleDeleteField(editingFieldId!)">删除字段</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- Schema 对话框 -->
+    <el-dialog v-model="schemaDialogVisible" title="数据表 Schema" width="560px">
+      <template v-if="activeCollection">
+        <h4>自定义字段</h4>
+        <el-table :data="activeCollection.fields" size="small" stripe>
+          <el-table-column prop="name" label="字段名" />
+          <el-table-column prop="column_name" label="列名" />
+          <el-table-column prop="field_type" label="类型" width="100" />
+          <el-table-column prop="default_value" label="默认值" width="100">
+            <template #default="{ row }">{{ row.default_value || '（类型默认）' }}</template>
+          </el-table-column>
+        </el-table>
+        <h4 style="margin-top:16px">系统字段</h4>
+        <el-table :data="systemFields" size="small" stripe>
+          <el-table-column prop="name" label="字段名" />
+          <el-table-column prop="column_name" label="列名" />
+          <el-table-column prop="field_type" label="类型" width="100" />
+        </el-table>
+      </template>
+    </el-dialog>
+
+    <!-- 数据 CRUD 对话框 -->
+    <el-dialog v-model="dataDialogVisible" :title="dataDialogTitle" width="520px" destroy-on-close>
+      <el-form v-if="activeCollection" label-width="100px">
+        <el-form-item v-for="f in activeCollection.fields" :key="f.id" :label="f.name">
+          <template v-if="f.field_type === 'time'">
+            <el-date-picker
+              v-if="dataDialogTitle !== '查看记录'"
+              :model-value="timeFieldValue(f.column_name)"
+              type="datetime"
+              placeholder="选择时间"
+              format="YYYY-MM-DD HH:mm:ss"
+              value-format="x"
+              style="width:100%"
+              @update:model-value="(v: any) => onTimeFieldChange(f.column_name, v)"
+            />
+            <el-input v-else :model-value="formatTimestamp(dataForm[f.column_name])" disabled />
+          </template>
+          <template v-else-if="f.field_type === 'boolean'">
+            <el-select v-model="dataForm[f.column_name]" :disabled="dataDialogTitle === '查看记录'" style="width:100%">
+              <el-option label="是" :value="1" />
+              <el-option label="否" :value="0" />
+            </el-select>
+          </template>
+          <el-input v-else v-model="dataForm[f.column_name]"
+            :disabled="dataDialogTitle === '查看记录'"
+            :placeholder="dataDialogTitle === '查看记录' ? '' : '请输入' + f.name" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dataDialogVisible = false">取消</el-button>
+        <el-button v-if="dataDialogTitle !== '查看记录'" type="primary" @click="handleSaveData">
+          {{ editingDataId ? '保存' : '创建' }}
+        </el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<style scoped>
+.cm-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 24px;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  flex-shrink: 0;
+}
+
+.page-header h2 {
+  margin: 0;
+}
+
+.cm-body {
+  display: flex;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+
+.cm-left {
+  width: 260px;
+  flex-shrink: 0;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.cm-left-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f0f0f0;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.cm-col-item {
+  padding: 10px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid #f5f5f5;
+  transition: background 0.15s;
+  position: relative;
+}
+
+.cm-col-item:hover { background: #f5f5f5; }
+.cm-col-item.active { background: #e6f4ff; }
+
+.cm-col-name { font-weight: 500; font-size: 14px; }
+.cm-col-meta { font-size: 12px; color: #8c8c8c; margin-top: 2px; }
+
+.cm-col-actions {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+}
+
+.cm-col-item:hover .cm-col-actions { display: flex; }
+
+.cm-empty {
+  padding: 40px 16px;
+  text-align: center;
+  color: #bfbfbf;
+  font-size: 14px;
+}
+
+.cm-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.cm-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.cm-detail-header h3 { margin: 0; font-size: 18px; }
+
+.cm-api-slug {
+  font-size: 12px;
+  color: #8c8c8c;
+  font-family: monospace;
+}
+
+.cm-field-list { margin-bottom: 12px; }
+
+.cm-data-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.cm-pagination {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+  flex-shrink: 0;
+}
+
+.cm-no-selection {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #bfbfbf;
+  font-size: 16px;
+}
+</style>

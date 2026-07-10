@@ -1,122 +1,123 @@
 package repository
 
 import (
+	"database/sql"
+
+	"lite-baas/internal/database"
 	"lite-baas/internal/models"
 
-	"gorm.io/gorm"
+	sq "github.com/Masterminds/squirrel"
 )
 
 // RoleRepo 角色数据访问层。
 type RoleRepo struct {
-	db *gorm.DB
+	db *sql.DB
 }
 
-// NewRoleRepo 创建 RoleRepo 实例。
-func NewRoleRepo(db *gorm.DB) *RoleRepo {
+func NewRoleRepo(db *sql.DB) *RoleRepo {
 	return &RoleRepo{db: db}
 }
 
-// Create 创建角色及其权限关联。
-func (r *RoleRepo) Create(role *models.Role, permissionIDs []uint) error {
-	return r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(role).Error; err != nil {
-			return err
-		}
-		return r.syncPermissions(tx, role.ID, permissionIDs)
-	})
-}
+var roleCols = []string{"id", "name", "slug", "description", "is_system", "organization_id", "created_at", "updated_at"}
 
-// FindByID 按 ID 查找角色（含权限）。
-func (r *RoleRepo) FindByID(id uint) (*models.Role, error) {
-	var role models.Role
-	err := r.db.Preload("Permissions").Preload("Organization").First(&role, id).Error
+func scanRole(row *sql.Row) (*models.Role, error) {
+	r := &models.Role{}
+	err := row.Scan(&r.ID, &r.Name, &r.Slug, &r.Description, &r.IsSystem, &r.OrganizationID, &r.CreatedAt, &r.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
-	return &role, nil
+	return r, nil
 }
 
-// FindBySlug 按 slug 查找角色。
-func (r *RoleRepo) FindBySlug(slug string) (*models.Role, error) {
-	var role models.Role
-	err := r.db.Where("slug = ?", slug).First(&role).Error
+func (r *RoleRepo) Create(role *models.Role) error {
+	sqlStr, args, err := sq.Insert(database.TableRoles).
+		Columns("name", "slug", "description", "is_system", "organization_id", "created_at", "updated_at").
+		Values(role.Name, role.Slug, role.Description, boolToInt(role.IsSystem), role.OrganizationID,
+			sq.Expr("datetime('now')"), sq.Expr("datetime('now')")).ToSql()
 	if err != nil {
-		return nil, err
-	}
-	return &role, nil
-}
-
-// FindAll 查询所有角色。
-func (r *RoleRepo) FindAll(orgID *uint) ([]models.Role, error) {
-	var roles []models.Role
-	q := r.db.Preload("Permissions").Order("is_system DESC, created_at ASC")
-	if orgID != nil {
-		q = q.Where("organization_id = ? OR organization_id IS NULL", *orgID)
-	}
-	err := q.Find(&roles).Error
-	return roles, err
-}
-
-// Update 更新角色基本信息。
-func (r *RoleRepo) Update(role *models.Role) error {
-	return r.db.Save(role).Error
-}
-
-// UpdateWithPermissions 更新角色并同步权限。
-func (r *RoleRepo) UpdateWithPermissions(role *models.Role, permissionIDs []uint) error {
-	return r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(role).Error; err != nil {
-			return err
-		}
-		return r.syncPermissions(tx, role.ID, permissionIDs)
-	})
-}
-
-// Delete 删除角色及其关联。
-func (r *RoleRepo) Delete(id uint) error {
-	return r.db.Transaction(func(tx *gorm.DB) error {
-		// 删除角色-权限关联
-		if err := tx.Where("role_id = ?", id).Delete(&models.RolePermission{}).Error; err != nil {
-			return err
-		}
-		// 删除用户-角色关联
-		if err := tx.Where("role_id = ?", id).Delete(&models.UserProjectRole{}).Error; err != nil {
-			return err
-		}
-		return tx.Delete(&models.Role{}, id).Error
-	})
-}
-
-// SyncPermissions 替换角色的权限列表。
-func (r *RoleRepo) SyncPermissions(roleID uint, permissionIDs []uint) error {
-	return r.db.Transaction(func(tx *gorm.DB) error {
-		return r.syncPermissions(tx, roleID, permissionIDs)
-	})
-}
-
-// syncPermissions 在事务中替换角色的权限列表。
-func (r *RoleRepo) syncPermissions(tx *gorm.DB, roleID uint, permissionIDs []uint) error {
-	// 删除旧关联
-	if err := tx.Where("role_id = ?", roleID).Delete(&models.RolePermission{}).Error; err != nil {
 		return err
 	}
-	// 插入新关联
-	for _, pid := range permissionIDs {
-		rp := models.RolePermission{RoleID: roleID, PermissionID: pid}
-		if err := tx.Create(&rp).Error; err != nil {
-			return err
-		}
+	result, err := r.db.Exec(sqlStr, args...)
+	if err != nil {
+		return err
 	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return err
+	}
+	role.ID = uint(id)
 	return nil
 }
 
-// FindPermissionsByRoleID 查询角色拥有的权限码。
-func (r *RoleRepo) FindPermissionsByRoleID(roleID uint) ([]string, error) {
-	var codes []string
-	err := r.db.Raw(`
-		SELECT p.code FROM permissions p
-		INNER JOIN role_permissions rp ON rp.permission_id = p.id
-		WHERE rp.role_id = ?
-	`, roleID).Pluck("code", &codes).Error
-	return codes, err
+func (r *RoleRepo) FindByID(id uint) (*models.Role, error) {
+	sqlStr, args, _ := sq.Select(roleCols...).From(database.TableRoles).Where("id = ?", id).ToSql()
+	role, err := scanRole(r.db.QueryRow(sqlStr, args...))
+	if err != nil {
+		return nil, err
+	}
+	if role.OrganizationID != nil {
+		role.Organization, _ = r.loadOrg(*role.OrganizationID)
+	}
+	return role, nil
+}
+
+func (r *RoleRepo) FindBySlug(slug string) (*models.Role, error) {
+	sqlStr, args, _ := sq.Select(roleCols...).From(database.TableRoles).Where("slug = ?", slug).ToSql()
+	return scanRole(r.db.QueryRow(sqlStr, args...))
+}
+
+func (r *RoleRepo) FindAll(orgID *uint) ([]models.Role, error) {
+	builder := sq.Select(roleCols...).From(database.TableRoles).OrderBy("is_system DESC, created_at ASC")
+	if orgID != nil {
+		builder = builder.Where("organization_id = ? OR organization_id IS NULL", *orgID)
+	}
+	sqlStr, args, _ := builder.ToSql()
+	rows, err := r.db.Query(sqlStr, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var roles []models.Role
+	for rows.Next() {
+		var role models.Role
+		if err := rows.Scan(&role.ID, &role.Name, &role.Slug, &role.Description, &role.IsSystem, &role.OrganizationID, &role.CreatedAt, &role.UpdatedAt); err != nil {
+			return nil, err
+		}
+		roles = append(roles, role)
+	}
+	if roles == nil {
+		roles = []models.Role{}
+	}
+	return roles, rows.Err()
+}
+
+func (r *RoleRepo) Update(role *models.Role) error {
+	sqlStr, args, _ := sq.Update(database.TableRoles).
+		Set("name", role.Name).
+		Set("slug", role.Slug).
+		Set("description", role.Description).
+		Set("is_system", boolToInt(role.IsSystem)).
+		Set("organization_id", role.OrganizationID).
+		Set("updated_at", sq.Expr("datetime('now')")).
+		Where("id = ?", role.ID).ToSql()
+	_, err := r.db.Exec(sqlStr, args...)
+	return err
+}
+
+func (r *RoleRepo) Delete(id uint) error {
+	sqlStr, args, _ := sq.Delete(database.TableRoles).Where("id = ?", id).ToSql()
+	_, err := r.db.Exec(sqlStr, args...)
+	return err
+}
+
+func (r *RoleRepo) loadOrg(orgID uint) (*models.Organization, error) {
+	o := &models.Organization{}
+	err := r.db.QueryRow(
+		"SELECT id, name, slug, description, created_at, updated_at FROM "+database.TableOrganizations+" WHERE id = ?", orgID,
+	).Scan(&o.ID, &o.Name, &o.Slug, &o.Description, &o.CreatedAt, &o.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return o, nil
 }

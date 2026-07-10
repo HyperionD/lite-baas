@@ -1,43 +1,125 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  DataBoard, FolderOpened, Fold, Expand, Setting, User, UserFilled, SwitchButton, ArrowDown,
+  DataBoard, FolderOpened, Fold, Expand, Setting, User, UserFilled, SwitchButton, ArrowDown, Document, ArrowRight, Menu, HomeFilled, Grid, Collection, Close,
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
+import { useTabStore } from '../stores/tabs'
+import { getMyMenus } from '../api'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const tabStore = useTabStore(router)
 const collapsed = ref(false)
 
 const sidebarWidth = computed(() => collapsed.value ? '64px' : '232px')
 
-const isProjectDetail = computed(() => route.name === 'project-detail')
-const currentProjectId = computed(() => route.params.pid as string)
+// 开发分类菜单
+const devMenuItems = [
+  { path: '/collections', icon: Collection, title: '数据表管理' },
+  { path: '/pages', icon: Document, title: '应用开发' },
+  { path: '/menus', icon: Menu, title: '菜单管理' },
+]
 
-const menuItems = computed(() => {
-  const items: any[] = [
-    { path: '/projects', icon: FolderOpened, title: '项目管理' },
-  ]
-  if (isProjectDetail.value) {
-    items.push({ path: `/projects/${currentProjectId.value}`, icon: DataBoard, title: '数据表管理' })
+// 系统管理分类菜单
+const adminMenuItems = [
+  { path: '/users', icon: User, title: '用户管理' },
+  { path: '/roles', icon: Setting, title: '角色管理' },
+  { path: '/orgs', icon: DataBoard, title: '组织管理' },
+]
+
+// 动态菜单（从数据库获取，无分组标签）
+const dynamicMenus = ref<any[]>([])
+const expandedMenus = ref<Record<number, boolean>>({})
+
+async function fetchMyMenus() {
+  try {
+    const resp = await getMyMenus()
+    dynamicMenus.value = resp.data || []
+  } catch {
+    dynamicMenus.value = []
   }
-  // 管理菜单
-  items.push(
-    { path: '/users', icon: User, title: '用户管理', group: 'admin' },
-    { path: '/roles', icon: Setting, title: '角色管理', group: 'admin' },
-    { path: '/orgs', icon: DataBoard, title: '组织管理', group: 'admin' },
-  )
-  return items
+}
+
+function toggleMenuExpand(menuId: number) {
+  expandedMenus.value = {
+    ...expandedMenus.value,
+    [menuId]: !expandedMenus.value[menuId],
+  }
+}
+
+function handleMenuClick(menu: any) {
+  if (menu.children && menu.children.length > 0) {
+    toggleMenuExpand(menu.id)
+  } else if (menu.path) {
+    goPath(menu.path)
+  }
+}
+
+function goPath(path: string) {
+  tabStore.openTab(path)
+  router.push(path)
+}
+
+function navigate(path: string) {
+  goPath(path)
+}
+
+const iconMap: Record<string, any> = {
+  FolderOpened, Document, Setting, User, DataBoard, Grid, Menu, HomeFilled, Collection,
+}
+
+function resolveIcon(iconName: string | undefined): any {
+  if (!iconName) return Document
+  return iconMap[iconName] || Document
+}
+
+onMounted(() => {
+  fetchMyMenus()
 })
+
+// 路由变化 → 同步标签页
+watch(() => route.path, (path) => {
+  if (path && path !== '/login') {
+    tabStore.openTab(path)
+  }
+}, { immediate: true })
+
+function handleTabClick(tab: any) {
+  if (tab.path !== route.path) router.push(tab.path)
+}
+
+function handleTabClose(path: string) {
+  tabStore.closeTab(path)
+}
 
 const activeMenu = computed(() => route.path)
 
-function navigate(path: string) {
-  router.push(path)
+// 面包屑：根据当前路由显示页面标题
+const pageTitleMap: Record<string, string> = {
+  '/collections': '数据表管理',
+  '/pages': '页面管理',
+  '/menus': '菜单管理',
+  '/users': '用户管理',
+  '/roles': '角色管理',
+  '/orgs': '组织管理',
 }
+const currentPageTitle = computed(() => {
+  // 先检查动态菜单
+  for (const menu of dynamicMenus.value) {
+    if (menu.path && activeMenu.value === menu.path) return menu.name
+    if (menu.children) {
+      for (const child of menu.children) {
+        if (child.path && activeMenu.value === child.path) return child.name
+      }
+    }
+  }
+  return pageTitleMap[activeMenu.value] || ''
+})
+
 
 function handleLogout() {
   ElMessageBox.confirm('确定要退出登录吗？', '提示', {
@@ -61,10 +143,10 @@ function handleLogout() {
       :style="{ width: sidebarWidth }"
     >
       <!-- Logo -->
-      <div class="sidebar-logo" @click="router.push('/projects')">
+      <div class="sidebar-logo" @click="router.push('/')">
         <div class="logo-icon">
           <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
-            <rect width="32" height="32" rx="8" fill="#1677ff"/>
+            <rect width="32" height="32" rx="8" fill="#2563eb"/>
             <path d="M8 12h16M8 20h10M8 16h14" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
           </svg>
         </div>
@@ -75,9 +157,46 @@ function handleLogout() {
 
       <!-- Navigation Menu -->
       <nav class="sidebar-nav">
-        <template v-for="item in menuItems" :key="item.path">
+        <!-- 动态菜单（数据库驱动，无分组标签） -->
+        <template v-for="menu in dynamicMenus" :key="'dyn-' + menu.id">
           <div
-            v-if="!item.group"
+            class="nav-item"
+            :class="{ active: menu.path && activeMenu === menu.path }"
+            @click="handleMenuClick(menu)"
+            :title="menu.name"
+          >
+            <component :is="resolveIcon(menu.icon)" class="nav-icon" />
+            <transition name="fade">
+              <span v-show="!collapsed" class="nav-label">{{ menu.name }}</span>
+            </transition>
+            <span v-if="menu.children && menu.children.length > 0 && !collapsed" class="nav-arrow" :class="{ expanded: expandedMenus[menu.id] }">
+              <ArrowRight style="width:12px;height:12px" />
+            </span>
+          </div>
+          <!-- 子菜单 -->
+          <template v-if="menu.children && menu.children.length > 0 && expandedMenus[menu.id]">
+            <div
+              v-for="child in menu.children"
+              :key="'dyn-sub-' + child.id"
+              class="nav-item nav-item-child"
+              :class="{ active: child.path && activeMenu === child.path }"
+              @click="handleMenuClick(child)"
+              :title="child.name"
+            >
+              <component :is="resolveIcon(child.icon)" class="nav-icon" />
+              <transition name="fade">
+                <span v-show="!collapsed" class="nav-label">{{ child.name }}</span>
+              </transition>
+            </div>
+          </template>
+        </template>
+
+        <!-- 开发 -->
+        <transition name="fade">
+          <div v-show="!collapsed" class="nav-group-label">开发</div>
+        </transition>
+        <template v-for="item in devMenuItems" :key="'dev-' + item.path">
+          <div
             class="nav-item"
             :class="{ active: activeMenu === item.path }"
             @click="navigate(item.path)"
@@ -89,13 +208,13 @@ function handleLogout() {
             </transition>
           </div>
         </template>
-        <!-- 管理分组 -->
+
+        <!-- 系统管理 -->
         <transition name="fade">
           <div v-show="!collapsed" class="nav-group-label">系统管理</div>
         </transition>
-        <template v-for="item in menuItems" :key="'admin-' + item.path">
+        <template v-for="item in adminMenuItems" :key="'admin-' + item.path">
           <div
-            v-if="item.group === 'admin'"
             class="nav-item"
             :class="{ active: activeMenu === item.path }"
             @click="navigate(item.path)"
@@ -127,11 +246,9 @@ function handleLogout() {
       <header class="app-header">
         <div class="header-left">
           <div class="breadcrumb">
-            <span class="breadcrumb-item" @click="router.push('/projects')">首页</span>
-            <template v-if="isProjectDetail">
-              <span class="breadcrumb-sep">/</span>
-              <span class="breadcrumb-item active">数据表管理</span>
-            </template>
+            <span class="breadcrumb-item">首页</span>
+            <span v-if="currentPageTitle" class="breadcrumb-sep">/</span>
+            <span v-if="currentPageTitle" class="breadcrumb-item active">{{ currentPageTitle }}</span>
           </div>
         </div>
         <div class="header-right">
@@ -157,8 +274,26 @@ function handleLogout() {
       </header>
 
       <!-- Page Content -->
+      <div v-if="tabStore.tabs.value.length > 0" class="tab-bar">
+        <div class="tab-list">
+          <div
+            v-for="tab in tabStore.tabs.value"
+            :key="tab.path"
+            class="tab-item"
+            :class="{ active: tab.path === route.path }"
+            @click="handleTabClick(tab)"
+          >
+            <span class="tab-title">{{ tab.title }}</span>
+            <el-icon class="tab-close" :size="14" @click.stop="handleTabClose(tab.path)"><Close /></el-icon>
+          </div>
+        </div>
+      </div>
       <main class="app-content">
-        <slot />
+        <router-view v-slot="{ Component }">
+          <keep-alive :include="tabStore.tabs.value.map(t => t.path)">
+            <component :is="Component" />
+          </keep-alive>
+        </router-view>
       </main>
     </div>
   </div>
@@ -222,13 +357,14 @@ function handleLogout() {
   border-radius: 6px;
   color: var(--baas-sidebar-text);
   cursor: pointer;
-  transition: all 0.15s ease;
   white-space: nowrap;
+  transition: all 0.2s ease;
 }
 
 .nav-item:hover {
   background: var(--baas-sidebar-item-hover);
   color: var(--baas-sidebar-text-active);
+  transition: all 0.2s ease;
 }
 
 .nav-item.active {
@@ -236,10 +372,15 @@ function handleLogout() {
   color: var(--baas-sidebar-text-active);
 }
 
+.nav-item.active .nav-icon {
+  color: var(--baas-primary);
+}
+
 .nav-icon {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
+  transition: color 0.2s ease;
 }
 
 .nav-group-label {
@@ -253,6 +394,22 @@ function handleLogout() {
 
 .nav-label {
   font-size: 14px;
+  flex: 1;
+}
+
+.nav-arrow {
+  display: flex;
+  align-items: center;
+  transition: transform 0.2s ease;
+}
+
+.nav-arrow.expanded {
+  transform: rotate(90deg);
+}
+
+.nav-item-child {
+  padding-left: 44px !important;
+  font-size: 13px;
 }
 
 .sidebar-footer {
@@ -311,34 +468,24 @@ function handleLogout() {
 }
 
 .breadcrumb-item {
-  color: #8c8c8c;
-  cursor: pointer;
+  color: #94a3b8;
   transition: color 0.15s;
-}
-
-.breadcrumb-item:hover {
-  color: var(--baas-primary);
+  font-size: 13px;
 }
 
 .breadcrumb-item.active {
-  color: #262626;
+  color: #334155;
   font-weight: 500;
   cursor: default;
 }
 
 .breadcrumb-sep {
-  color: #d9d9d9;
-  margin: 0 2px;
+  color: #cbd5e1;
+  margin: 0 4px;
+  font-size: 12px;
 }
 
-.header-badge {
-  font-size: 12px;
-  color: #8c8c8c;
-  padding: 4px 10px;
-  background: #f5f5f5;
-  border-radius: 4px;
-  border: 1px solid #e8e8e8;
-}
+.header-right { /* */ }
 
 .user-dropdown-trigger {
   display: flex;
@@ -368,6 +515,51 @@ function handleLogout() {
   color: #8c8c8c;
   transition: transform 0.2s;
 }
+
+/* ===== Tab Bar ===== */
+.tab-bar {
+  height: 36px;
+  background: #fff;
+  border-bottom: 1px solid #e8e8e8;
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+}
+.tab-list {
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  flex: 1;
+}
+.tab-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: #595959;
+  background: #fafafa;
+  border-right: 1px solid #e8e8e8;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+  user-select: none;
+  position: relative;
+}
+.tab-item:hover { background: #f0f0f0; }
+.tab-item.active {
+  background: #fff;
+  color: var(--baas-primary);
+  border-bottom: 2px solid var(--baas-primary);
+}
+.tab-title { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.tab-close {
+  flex-shrink: 0;
+  color: #bfbfbf;
+  border-radius: 3px;
+  transition: color 0.15s, background 0.15s;
+}
+.tab-close:hover { color: #ff4d4f; background: rgba(255,77,79,0.1); }
 
 /* ===== Content ===== */
 .app-content {

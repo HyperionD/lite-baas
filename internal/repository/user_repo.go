@@ -1,101 +1,128 @@
 package repository
 
 import (
+	"database/sql"
+
+	"lite-baas/internal/database"
 	"lite-baas/internal/models"
 
-	"gorm.io/gorm"
+	sq "github.com/Masterminds/squirrel"
 )
 
 // UserRepo 用户数据访问层。
 type UserRepo struct {
-	db *gorm.DB
+	db *sql.DB
 }
 
-// NewUserRepo 创建 UserRepo 实例。
-func NewUserRepo(db *gorm.DB) *UserRepo {
+func NewUserRepo(db *sql.DB) *UserRepo {
 	return &UserRepo{db: db}
 }
 
-// Create 创建用户。
+var userCols = []string{"id", "username", "password_hash", "email", "display_name", "organization_id", "status", "created_at", "updated_at"}
+
+func scanUser(row *sql.Row) (*models.User, error) {
+	u := &models.User{}
+	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Email, &u.DisplayName, &u.OrganizationID, &u.Status, &u.CreatedAt, &u.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
 func (r *UserRepo) Create(u *models.User) error {
-	return r.db.Create(u).Error
+	sqlStr, args, err := sq.Insert(database.TableUsers).
+		Columns("username", "password_hash", "email", "display_name", "organization_id", "status", "created_at", "updated_at").
+		Values(u.Username, u.PasswordHash, u.Email, u.DisplayName, u.OrganizationID, u.Status,
+			sq.Expr("datetime('now')"), sq.Expr("datetime('now')")).ToSql()
+	if err != nil {
+		return err
+	}
+	result, err := r.db.Exec(sqlStr, args...)
+	if err != nil {
+		return err
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return err
+	}
+	u.ID = uint(id)
+	return nil
 }
 
-// FindByID 按 ID 查找用户。
 func (r *UserRepo) FindByID(id uint) (*models.User, error) {
-	var u models.User
-	err := r.db.First(&u, id).Error
-	if err != nil {
-		return nil, err
-	}
-	return &u, nil
+	sqlStr, args, _ := sq.Select(userCols...).From(database.TableUsers).Where("id = ?", id).ToSql()
+	return scanUser(r.db.QueryRow(sqlStr, args...))
 }
 
-// FindByUsername 按用户名查找用户。
 func (r *UserRepo) FindByUsername(username string) (*models.User, error) {
-	var u models.User
-	err := r.db.Where("username = ?", username).First(&u).Error
-	if err != nil {
-		return nil, err
-	}
-	return &u, nil
+	sqlStr, args, _ := sq.Select(userCols...).From(database.TableUsers).Where("username = ?", username).ToSql()
+	return scanUser(r.db.QueryRow(sqlStr, args...))
 }
 
-// FindAll 分页查询所有用户。
 func (r *UserRepo) FindAll(page, pageSize int) ([]models.User, int64, error) {
-	var users []models.User
 	var total int64
-
-	if err := r.db.Model(&models.User{}).Count(&total).Error; err != nil {
+	if err := r.db.QueryRow("SELECT COUNT(*) FROM " + database.TableUsers).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 
 	offset := (page - 1) * pageSize
-	err := r.db.Preload("Organization").Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&users).Error
-	return users, total, err
+	sqlStr, args, _ := sq.Select(userCols...).From(database.TableUsers).
+		OrderBy("created_at DESC").Limit(uint64(pageSize)).Offset(uint64(offset)).ToSql()
+
+	rows, err := r.db.Query(sqlStr, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	var users []models.User
+	for rows.Next() {
+		var u models.User
+		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Email, &u.DisplayName, &u.OrganizationID, &u.Status, &u.CreatedAt, &u.UpdatedAt); err != nil {
+			return nil, 0, err
+		}
+		// 手动加载 Organization（可选）
+		if u.OrganizationID != nil {
+			org, err := r.loadOrg(*u.OrganizationID)
+			if err == nil {
+				u.Organization = org
+			}
+		}
+		users = append(users, u)
+	}
+	if users == nil {
+		users = []models.User{}
+	}
+	return users, total, rows.Err()
 }
 
-// Update 更新用户。
 func (r *UserRepo) Update(u *models.User) error {
-	return r.db.Save(u).Error
+	sqlStr, args, _ := sq.Update(database.TableUsers).
+		Set("username", u.Username).
+		Set("password_hash", u.PasswordHash).
+		Set("email", u.Email).
+		Set("display_name", u.DisplayName).
+		Set("organization_id", u.OrganizationID).
+		Set("status", u.Status).
+		Set("updated_at", sq.Expr("datetime('now')")).
+		Where("id = ?", u.ID).ToSql()
+	_, err := r.db.Exec(sqlStr, args...)
+	return err
 }
 
-// Delete 删除用户。
 func (r *UserRepo) Delete(id uint) error {
-	return r.db.Delete(&models.User{}, id).Error
+	sqlStr, args, _ := sq.Delete(database.TableUsers).Where("id = ?", id).ToSql()
+	_, err := r.db.Exec(sqlStr, args...)
+	return err
 }
 
-// FindPermissions 查询用户在指定项目中的权限码列表。
-// 同时检查项目级角色（roles.project_id = ?）和全局角色（roles.project_id IS NULL）。
-func (r *UserRepo) FindPermissions(userID uint, projectID uint) ([]string, error) {
-	var codes []string
-
-	// 联合查询：用户 → user_project_roles → roles → role_permissions → permissions
-	// 角色的 project_id 决定项目作用域
-	err := r.db.Raw(`
-		SELECT DISTINCT p.code
-		FROM permissions p
-		INNER JOIN role_permissions rp ON rp.permission_id = p.id
-		INNER JOIN roles r ON r.id = rp.role_id
-		INNER JOIN user_project_roles upr ON upr.role_id = r.id
-		WHERE upr.user_id = ? AND (r.project_id = ? OR r.project_id IS NULL)
-	`, userID, projectID).Pluck("code", &codes).Error
-
-	return codes, err
-}
-
-// FindAllPermissions 查询用户在所有项目中的权限码（不限定项目）。
-func (r *UserRepo) FindAllPermissions(userID uint) ([]string, error) {
-	var codes []string
-
-	err := r.db.Raw(`
-		SELECT DISTINCT p.code
-		FROM permissions p
-		INNER JOIN role_permissions rp ON rp.permission_id = p.id
-		INNER JOIN roles r ON r.id = rp.role_id
-		INNER JOIN user_project_roles upr ON upr.role_id = r.id
-		WHERE upr.user_id = ?
-	`, userID).Pluck("code", &codes).Error
-
-	return codes, err
+func (r *UserRepo) loadOrg(orgID uint) (*models.Organization, error) {
+	sqlStr, args, _ := sq.Select("id", "name", "slug", "description", "created_at", "updated_at").
+		From(database.TableOrganizations).Where("id = ?", orgID).ToSql()
+	o := &models.Organization{}
+	err := r.db.QueryRow(sqlStr, args...).Scan(&o.ID, &o.Name, &o.Slug, &o.Description, &o.CreatedAt, &o.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return o, nil
 }

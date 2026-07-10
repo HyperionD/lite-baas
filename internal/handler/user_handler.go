@@ -10,20 +10,18 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
-	"gorm.io/gorm"
+	"database/sql"
 )
 
 // UserHandler 用户管理的 HTTP 处理器。
 type UserHandler struct {
 	userRepo *repository.UserRepo
-	uprRepo  *repository.UserProjectRoleRepo
 }
 
 // NewUserHandler 创建 UserHandler 实例。
-func NewUserHandler(userRepo *repository.UserRepo, uprRepo *repository.UserProjectRoleRepo) *UserHandler {
+func NewUserHandler(userRepo *repository.UserRepo) *UserHandler {
 	return &UserHandler{
 		userRepo: userRepo,
-		uprRepo:  uprRepo,
 	}
 }
 
@@ -91,7 +89,7 @@ func (h *UserHandler) Get(c *gin.Context) {
 
 	user, err := h.userRepo.FindByID(uint(id))
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if err == sql.ErrNoRows {
 			RespondError(c, appErr.NotFound("用户"))
 		} else {
 			RespondError(c, appErr.Internal("获取用户失败"))
@@ -99,17 +97,8 @@ func (h *UserHandler) Get(c *gin.Context) {
 		return
 	}
 
-	// 获取用户的角色绑定
-	bindings, _ := h.uprRepo.FindByUser(user.ID)
-	if bindings == nil {
-		bindings = []models.UserProjectRole{}
-	}
-
 	user.PasswordHash = ""
-	Success(c, map[string]any{
-		"user":     user,
-		"bindings": bindings,
-	})
+	Success(c, user)
 }
 
 // Update 更新用户 PUT /api/v1/users/:uid
@@ -122,7 +111,7 @@ func (h *UserHandler) Update(c *gin.Context) {
 
 	user, err := h.userRepo.FindByID(uint(id))
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if err == sql.ErrNoRows {
 			RespondError(c, appErr.NotFound("用户"))
 		} else {
 			RespondError(c, appErr.Internal("获取用户失败"))
@@ -175,7 +164,7 @@ func (h *UserHandler) Delete(c *gin.Context) {
 	}
 
 	if _, err := h.userRepo.FindByID(uint(id)); err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if err == sql.ErrNoRows {
 			RespondError(c, appErr.NotFound("用户"))
 		} else {
 			RespondError(c, appErr.Internal("获取用户失败"))
@@ -185,81 +174,6 @@ func (h *UserHandler) Delete(c *gin.Context) {
 
 	if err := h.userRepo.Delete(uint(id)); err != nil {
 		RespondError(c, appErr.Internal("删除用户失败"))
-		return
-	}
-	NoContent(c)
-}
-
-// SetRoles 为用户绑定角色 PUT /api/v1/users/:uid/roles
-// 角色的项目作用域由 Role.ProjectID 决定。
-func (h *UserHandler) SetRoles(c *gin.Context) {
-	uid, err := strconv.ParseUint(c.Param("uid"), 10, 64)
-	if err != nil {
-		RespondError(c, err)
-		return
-	}
-
-	var req models.SetUserRolesReq
-	if err := c.ShouldBindJSON(&req); err != nil {
-		RespondError(c, err)
-		return
-	}
-
-	// 确认用户存在
-	if _, err := h.userRepo.FindByID(uint(uid)); err != nil {
-		if err == gorm.ErrRecordNotFound {
-			RespondError(c, appErr.NotFound("用户"))
-		} else {
-			RespondError(c, appErr.Internal("获取用户失败"))
-		}
-		return
-	}
-
-	if err := h.uprRepo.Set(uint(uid), req.RoleID); err != nil {
-		RespondError(c, appErr.Internal("设置角色失败"))
-		return
-	}
-
-	Success(c, map[string]any{"message": "角色设置成功"})
-}
-
-// GetRoles 获取用户的角色绑定 GET /api/v1/users/:uid/roles
-func (h *UserHandler) GetRoles(c *gin.Context) {
-	uid, err := strconv.ParseUint(c.Param("uid"), 10, 64)
-	if err != nil {
-		RespondError(c, err)
-		return
-	}
-
-	bindings, err := h.uprRepo.FindByUser(uint(uid))
-	if err != nil {
-		RespondError(c, appErr.Internal("获取角色绑定失败"))
-		return
-	}
-	if bindings == nil {
-		bindings = []models.UserProjectRole{}
-	}
-	Success(c, bindings)
-}
-
-// RemoveRole 移除用户的角色绑定 DELETE /api/v1/users/:uid/roles
-func (h *UserHandler) RemoveRole(c *gin.Context) {
-	uid, err := strconv.ParseUint(c.Param("uid"), 10, 64)
-	if err != nil {
-		RespondError(c, err)
-		return
-	}
-
-	var req struct {
-		RoleID uint `json:"role_id" binding:"required"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		RespondError(c, err)
-		return
-	}
-
-	if err := h.uprRepo.Remove(uint(uid), req.RoleID); err != nil {
-		RespondError(c, appErr.Internal("移除角色失败"))
 		return
 	}
 	NoContent(c)

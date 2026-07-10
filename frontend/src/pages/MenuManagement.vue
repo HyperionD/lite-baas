@@ -1,0 +1,216 @@
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus } from '@element-plus/icons-vue'
+import { listMenus, createMenu, updateMenu, deleteMenu } from '../api'
+
+const loading = ref(false)
+const menus = ref<any[]>([])
+
+// 创建/编辑对话框
+const dialogVisible = ref(false)
+const dialogTitle = ref('创建菜单')
+const editingMenu = ref<any>(null)
+const form = ref({
+  name: '', path: '', icon: '', parent_id: null as number | null,
+  sort_order: 0,
+})
+
+async function fetchMenus() {
+  loading.value = true
+  try {
+    const resp = await listMenus()
+    menus.value = buildTree(resp.data || [])
+  } catch {
+    ElMessage.error('获取菜单列表失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+// 将扁平列表转换为树
+function buildTree(flatList: any[]): any[] {
+  const map = new Map<number, any>()
+  flatList.forEach(m => map.set(m.id, { ...m, children: [] }))
+  const roots: any[] = []
+  flatList.forEach(m => {
+    const node = map.get(m.id)!
+    if (m.parent_id && map.has(m.parent_id)) {
+      map.get(m.parent_id)!.children.push(node)
+    } else {
+      roots.push(node)
+    }
+  })
+  return roots
+}
+
+function openCreate(parentId?: number | null) {
+  dialogTitle.value = '创建菜单'
+  editingMenu.value = null
+  form.value = { name: '', path: '', icon: '', parent_id: parentId ?? null, sort_order: 0 }
+  dialogVisible.value = true
+}
+
+function openEdit(menu: any) {
+  dialogTitle.value = '编辑菜单'
+  editingMenu.value = menu
+  form.value = {
+    name: menu.name,
+    path: menu.path || '',
+    icon: menu.icon || '',
+    parent_id: menu.parent_id ?? null,
+    sort_order: menu.sort_order ?? 0,
+  }
+  dialogVisible.value = true
+}
+
+async function handleSave() {
+  try {
+    if (editingMenu.value) {
+      await updateMenu(editingMenu.value.id, {
+        name: form.value.name,
+        path: form.value.path || null,
+        icon: form.value.icon || null,
+        parent_id: form.value.parent_id,
+        sort_order: form.value.sort_order,
+      })
+      ElMessage.success('菜单更新成功')
+    } else {
+      await createMenu({
+        name: form.value.name,
+        path: form.value.path || undefined,
+        icon: form.value.icon || undefined,
+        parent_id: form.value.parent_id,
+        sort_order: form.value.sort_order,
+      })
+      ElMessage.success('菜单创建成功')
+    }
+    dialogVisible.value = false
+    fetchMenus()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.error?.message || '操作失败')
+  }
+}
+
+async function handleDelete(menu: any) {
+  try {
+    await ElMessageBox.confirm(`确定要删除菜单 "${menu.name}" 吗？`, '删除确认', {
+      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
+    })
+    await deleteMenu(menu.id)
+    ElMessage.success('菜单已删除')
+    fetchMenus()
+  } catch { /* cancelled */ }
+}
+
+// 扁平化树用于 el-select 选项
+function flattenTree(tree: any[], depth = 0): any[] {
+  const result: any[] = []
+  for (const node of tree) {
+    result.push({ ...node, _label: '　'.repeat(depth) + (depth > 0 ? '└ ' : '') + node.name })
+    if (node.children && node.children.length > 0) {
+      result.push(...flattenTree(node.children, depth + 1))
+    }
+  }
+  return result
+}
+
+const iconHints = 'FolderOpened, Document, Setting, User, DataBoard, Grid'
+
+onMounted(() => {
+  fetchMenus()
+})
+</script>
+
+<template>
+  <div class="admin-page">
+    <div class="page-header">
+      <h2 class="page-header-title">菜单管理</h2>
+      <el-button type="primary" :icon="Plus" @click="openCreate(null)">创建顶级菜单</el-button>
+    </div>
+
+    <el-table v-loading="loading" :data="menus" row-key="id" stripe border style="width:100%"
+      default-expand-all
+      :tree-props="{ children: 'children', hasChildren: (row: any) => row.children && row.children.length > 0 }">
+      <el-table-column prop="name" label="菜单名称" min-width="160" />
+      <el-table-column prop="path" label="路径" min-width="140">
+        <template #default="{ row }">
+          <span v-if="row.path" style="font-family:monospace;font-size:12px">{{ row.path }}</span>
+          <span v-else class="text-muted">—</span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="icon" label="图标" width="100">
+        <template #default="{ row }">
+          <span v-if="row.icon" style="font-size:12px">{{ row.icon }}</span>
+          <span v-else class="text-muted">—</span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="sort_order" label="排序" width="70" />
+      <el-table-column label="操作" width="240" fixed="right">
+        <template #default="{ row }">
+          <el-button size="small" link @click="openCreate(row.id)">添加子菜单</el-button>
+          <el-button size="small" link @click="openEdit(row)">编辑</el-button>
+          <el-button size="small" type="danger" link @click="handleDelete(row)">删除</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <!-- 创建/编辑对话框 -->
+    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="520px" destroy-on-close>
+      <el-form label-width="100px">
+        <el-form-item label="菜单名称" required>
+          <el-input v-model="form.name" maxlength="128" placeholder="如：系统设置" />
+        </el-form-item>
+        <el-form-item label="路径">
+          <el-input v-model="form.path" maxlength="256" placeholder="如 /settings，留空则不可跳转" />
+        </el-form-item>
+        <el-form-item label="图标">
+          <el-input v-model="form.icon" maxlength="64" :placeholder="'如 ' + iconHints" />
+        </el-form-item>
+        <el-form-item label="父级菜单">
+          <el-select v-model="form.parent_id" placeholder="留空为顶级菜单" style="width:100%" clearable>
+            <el-option
+              v-for="m in flattenTree(menus)"
+              :key="m.id"
+              :label="m._label"
+              :value="m.id"
+              :disabled="editingMenu && m.id === editingMenu.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="排序">
+          <el-input-number v-model="form.sort_order" :min="0" style="width:100%" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleSave" :disabled="!form.name">
+          {{ editingMenu ? '保存' : '创建' }}
+        </el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<style scoped>
+.admin-page {
+  padding: 24px;
+  max-width: 1440px;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.page-header h2 {
+  margin: 0;
+}
+
+.text-muted {
+  color: #bfbfbf;
+  font-size: 12px;
+}
+</style>

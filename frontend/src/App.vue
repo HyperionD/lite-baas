@@ -8,8 +8,6 @@ const showLayout = computed(() => route.name !== 'login')
 </script>
 
 <template>
-  <MainLayout v-if="showLayout">
-    <router-view />
-  </MainLayout>
+  <MainLayout v-if="showLayout" />
   <router-view v-else />
 </template>

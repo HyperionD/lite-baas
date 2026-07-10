@@ -142,13 +142,6 @@ func isAllowed(field string, whitelist FieldWhitelist) bool {
 	return whitelist[field]
 }
 
-// ApplyToQuery 将过滤条件应用到 GORM 查询。
-// SQLite 列名用双引号包裹以支持 Unicode。
-func ApplyToQuery(db interface{}, criteria []Criterion) interface{} {
-	// 返回一个函数，由调用方使用
-	panic("not implemented: use BuildWhere")
-}
-
 // BuildWhere 构建 WHERE 子句的 SQL 片段和参数。
 // 返回格式: (whereClauses []string, args []interface{})
 func (p *Params) BuildWhere() ([]string, []any) {

@@ -76,11 +76,17 @@ onMounted(fetchOrgs)
 <template>
   <div class="admin-page">
     <div class="page-header">
-      <h2>组织管理</h2>
+      <h2 class="page-header-title">组织管理</h2>
       <el-button type="primary" :icon="Plus" @click="openCreate">创建组织</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="orgs" stripe border style="width:100%">
+    <div v-if="orgs.length === 0 && !loading" class="empty-state">
+      <el-empty description="暂无组织">
+        <el-button type="primary" :icon="Plus" @click="openCreate">创建第一个组织</el-button>
+      </el-empty>
+    </div>
+
+    <el-table v-else v-loading="loading" :data="orgs" stripe border style="width:100%">
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column prop="name" label="组织名" min-width="140" />
       <el-table-column prop="slug" label="标识" min-width="120" />
@@ -119,18 +125,19 @@ onMounted(fetchOrgs)
 <style scoped>
 .admin-page {
   padding: 24px;
+  max-width: 1440px;
 }
 
 .page-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 
-.page-header h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
+.empty-state {
+  padding: 80px 0;
+  display: flex;
+  justify-content: center;
 }
 </style>

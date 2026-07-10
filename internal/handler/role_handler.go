@@ -8,7 +8,7 @@ import (
 	appErr "lite-baas/pkg/errors"
 
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
+	"database/sql"
 )
 
 // RoleHandler 角色管理的 HTTP 处理器。
@@ -53,16 +53,15 @@ func (h *RoleHandler) Create(c *gin.Context) {
 		Slug:           req.Slug,
 		Description:    req.Description,
 		OrganizationID: req.OrganizationID,
-		ProjectID:      req.ProjectID,
 		IsSystem:       false,
 	}
 
-	if err := h.roleRepo.Create(role, req.PermissionIDs); err != nil {
+	if err := h.roleRepo.Create(role); err != nil {
 		RespondError(c, appErr.Internal("创建角色失败"))
 		return
 	}
 
-	// 重新加载含关联
+	// 重新加载
 	created, _ := h.roleRepo.FindByID(role.ID)
 	Created(c, created)
 }
@@ -77,7 +76,7 @@ func (h *RoleHandler) Get(c *gin.Context) {
 
 	role, err := h.roleRepo.FindByID(uint(id))
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if err == sql.ErrNoRows {
 			RespondError(c, appErr.NotFound("角色"))
 		} else {
 			RespondError(c, appErr.Internal("获取角色失败"))
@@ -97,7 +96,7 @@ func (h *RoleHandler) Update(c *gin.Context) {
 
 	role, err := h.roleRepo.FindByID(uint(id))
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if err == sql.ErrNoRows {
 			RespondError(c, appErr.NotFound("角色"))
 		} else {
 			RespondError(c, appErr.Internal("获取角色失败"))
@@ -121,7 +120,7 @@ func (h *RoleHandler) Update(c *gin.Context) {
 		role.Description = *req.Description
 	}
 
-	if err := h.roleRepo.UpdateWithPermissions(role, req.PermissionIDs); err != nil {
+	if err := h.roleRepo.Update(role); err != nil {
 		RespondError(c, appErr.Internal("更新角色失败"))
 		return
 	}
@@ -140,7 +139,7 @@ func (h *RoleHandler) Delete(c *gin.Context) {
 
 	role, err := h.roleRepo.FindByID(uint(id))
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if err == sql.ErrNoRows {
 			RespondError(c, appErr.NotFound("角色"))
 		} else {
 			RespondError(c, appErr.Internal("获取角色失败"))
@@ -159,35 +158,4 @@ func (h *RoleHandler) Delete(c *gin.Context) {
 		return
 	}
 	NoContent(c)
-}
-
-// SetPermissions 设置角色的权限 PUT /api/v1/roles/:rid/permissions
-func (h *RoleHandler) SetPermissions(c *gin.Context) {
-	id, err := strconv.ParseUint(c.Param("rid"), 10, 64)
-	if err != nil {
-		RespondError(c, err)
-		return
-	}
-
-	var req models.SetRolePermissionsReq
-	if err := c.ShouldBindJSON(&req); err != nil {
-		RespondError(c, err)
-		return
-	}
-
-	if _, err := h.roleRepo.FindByID(uint(id)); err != nil {
-		if err == gorm.ErrRecordNotFound {
-			RespondError(c, appErr.NotFound("角色"))
-		} else {
-			RespondError(c, appErr.Internal("获取角色失败"))
-		}
-		return
-	}
-
-	if err := h.roleRepo.SyncPermissions(uint(id), req.PermissionIDs); err != nil {
-		RespondError(c, appErr.Internal("设置权限失败"))
-		return
-	}
-
-	Success(c, map[string]any{"message": "权限设置成功"})
 }

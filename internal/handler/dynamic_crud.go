@@ -1,60 +1,62 @@
 package handler
 
 import (
+	"database/sql"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"lite-baas/internal/models"
 	"lite-baas/pkg/filter"
 	appErr "lite-baas/pkg/errors"
+	"lite-baas/pkg/dbutil"
 
-	"gorm.io/gorm"
+	sq "github.com/Masterminds/squirrel"
 )
 
 // DynamicCRUD 对任意用户数据表执行 CRUD 操作。
 type DynamicCRUD struct {
-	db     *gorm.DB
+	db     *sql.DB
 	fields []models.Field // 该集合的字段定义
 }
 
 // NewDynamicCRUD 创建 DynamicCRUD 实例。
-func NewDynamicCRUD(db *gorm.DB, fields []models.Field) *DynamicCRUD {
+func NewDynamicCRUD(db *sql.DB, fields []models.Field) *DynamicCRUD {
 	return &DynamicCRUD{db: db, fields: fields}
 }
 
 // List 分页查询数据列表，支持过滤和排序。
 func (d *DynamicCRUD) List(tableName string, fp *filter.Params) ([]map[string]any, int64, error) {
-	db := d.db.Table(tableName).Where("\"_deleted_at\" IS NULL")
-
-	// 构建 WHERE 条件
+	baseWhere := sq.Expr("\"_deleted_at\" IS NULL")
 	clauses, args := fp.BuildWhere()
-	for _, clause := range clauses {
-		// args 是扁平列表，每个 clause 可能有多个占位符（如 IN），
-		// 由 applyWhere 统一处理参数分配。
-		_ = clause
+
+	// COUNT 查询
+	countBuilder := sq.Select("COUNT(*)").From(tableName).Where(baseWhere)
+	countBuilder = applySquirrelWhere(countBuilder, clauses, args)
+	countSQL, countArgs, _ := countBuilder.ToSql()
+	var total int64
+	if err := d.db.QueryRow(countSQL, countArgs...).Scan(&total); err != nil {
+		return nil, 0, appErr.Internal(fmt.Sprintf("查询数据总数失败: %v", err))
 	}
 
-	// 重新实现：直接使用 clauses 和 args
-	db = applyWhere(db, clauses, args)
-
-	// 总数
-	var total int64
-	db.Count(&total)
-
-	// 排序
-	sortClause := fp.SortClause()
-	db = db.Order(sortClause)
+	// 数据查询
+	qb := sq.Select("*").From(tableName).Where(baseWhere)
+	qb = applySquirrelWhere(qb, clauses, args)
+	qb = qb.OrderBy(fp.SortClause())
 
 	// 分页
-	offset := (fp.Page - 1) * fp.PageSize
-	db = db.Offset(offset).Limit(fp.PageSize)
+	offset := uint64((fp.Page - 1) * fp.PageSize)
+	qb = qb.Limit(uint64(fp.PageSize)).Offset(offset)
 
-	var results []map[string]any
-	if err := db.Find(&results).Error; err != nil {
+	sqlStr, sqlArgs, _ := qb.ToSql()
+	rows, err := d.db.Query(sqlStr, sqlArgs...)
+	if err != nil {
 		return nil, 0, appErr.Internal(fmt.Sprintf("查询数据失败: %v", err))
 	}
 
-	if results == nil {
-		results = []map[string]any{}
+	results, err := dbutil.ScanMaps(rows)
+	if err != nil {
+		return nil, 0, appErr.Internal(fmt.Sprintf("读取数据失败: %v", err))
 	}
 
 	return results, total, nil
@@ -62,38 +64,45 @@ func (d *DynamicCRUD) List(tableName string, fp *filter.Params) ([]map[string]an
 
 // Get 根据 ID 获取单条记录。
 func (d *DynamicCRUD) Get(tableName string, id any) (map[string]any, error) {
-	var result map[string]any
-	err := d.db.Table(tableName).
+	sqlStr, args, _ := sq.Select("*").From(tableName).
 		Where("\"id\" = ?", id).
-		Where("\"_deleted_at\" IS NULL").
-		Take(&result).Error
+		Where("\"_deleted_at\" IS NULL").ToSql()
+
+	rows, err := d.db.Query(sqlStr, args...)
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return nil, appErr.NotFound("记录")
-		}
 		return nil, appErr.Internal("查询记录失败")
 	}
-	return result, nil
+	defer rows.Close()
+
+	results, err := dbutil.ScanMaps(rows)
+	if err != nil {
+		return nil, appErr.Internal("查询记录失败")
+	}
+	if len(results) == 0 {
+		return nil, appErr.NotFound("记录")
+	}
+	return results[0], nil
 }
 
 // Create 创建一条记录。验证必填字段，进行类型转换。
 // 创建后立即回查数据库以获取完整的记录（含 id 和时间戳）。
 func (d *DynamicCRUD) Create(tableName string, data map[string]any) (map[string]any, error) {
-	// 验证字段并做类型转换
 	validated, err := d.validateInput(data, true)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := d.db.Table(tableName).Create(&validated).Error; err != nil {
+	sqlStr, args, err := sq.Insert(tableName).SetMap(validated).ToSql()
+	if err != nil {
+		return nil, appErr.Internal(fmt.Sprintf("构建插入语句失败: %v", err))
+	}
+
+	result, err := d.db.Exec(sqlStr, args...)
+	if err != nil {
 		return nil, appErr.Internal(fmt.Sprintf("创建记录失败: %v", err))
 	}
 
-	// GORM 的 map Create 不会自动回填 id，手动查询 last_insert_rowid
-	var lastID int64
-	d.db.Raw("SELECT last_insert_rowid()").Scan(&lastID)
-
-	// 查询完整记录
+	lastID, _ := result.LastInsertId()
 	return d.Get(tableName, lastID)
 }
 
@@ -104,18 +113,22 @@ func (d *DynamicCRUD) Update(tableName string, id any, data map[string]any) (map
 		return nil, err
 	}
 
-	// 验证字段（非必填模式）
 	validated, err := d.validateInput(data, false)
 	if err != nil {
 		return nil, err
 	}
 
 	if len(validated) == 0 {
-		// 没有要更新的字段，直接返回当前记录
 		return d.Get(tableName, id)
 	}
 
-	if err := d.db.Table(tableName).Where("\"id\" = ?", id).Updates(validated).Error; err != nil {
+	sqlStr, args, err := sq.Update(tableName).SetMap(validated).
+		Where("\"id\" = ?", id).ToSql()
+	if err != nil {
+		return nil, appErr.Internal(fmt.Sprintf("构建更新语句失败: %v", err))
+	}
+
+	if _, err := d.db.Exec(sqlStr, args...); err != nil {
 		return nil, appErr.Internal(fmt.Sprintf("更新记录失败: %v", err))
 	}
 
@@ -127,10 +140,12 @@ func (d *DynamicCRUD) Delete(tableName string, id any) error {
 	if _, err := d.Get(tableName, id); err != nil {
 		return err
 	}
-	err := d.db.Table(tableName).
-		Where("\"id\" = ?", id).
-		Update("_deleted_at", gorm.Expr("datetime('now')")).Error
-	if err != nil {
+
+	sqlStr, args, _ := sq.Update(tableName).
+		Set("_deleted_at", sq.Expr("datetime('now')")).
+		Where("\"id\" = ?", id).ToSql()
+
+	if _, err := d.db.Exec(sqlStr, args...); err != nil {
 		return appErr.Internal(fmt.Sprintf("删除记录失败: %v", err))
 	}
 	return nil
@@ -142,7 +157,6 @@ func (d *DynamicCRUD) GetFieldWhitelist() filter.FieldWhitelist {
 	for _, f := range d.fields {
 		wl[f.ColumnName] = true
 	}
-	// 允许按系统列过滤
 	wl["id"] = true
 	wl["created_at"] = true
 	wl["updated_at"] = true
@@ -151,7 +165,6 @@ func (d *DynamicCRUD) GetFieldWhitelist() filter.FieldWhitelist {
 
 // validateInput 根据字段定义验证输入数据。
 func (d *DynamicCRUD) validateInput(data map[string]any, isCreate bool) (map[string]any, error) {
-	// 构建字段名到字段定义的映射
 	fieldMap := make(map[string]*models.Field)
 	for i := range d.fields {
 		fieldMap[d.fields[i].ColumnName] = &d.fields[i]
@@ -161,7 +174,7 @@ func (d *DynamicCRUD) validateInput(data map[string]any, isCreate bool) (map[str
 	for key, val := range data {
 		f, ok := fieldMap[key]
 		if !ok {
-			continue // 忽略未知字段
+			continue
 		}
 
 		coerced, err := coerceType(f, val)
@@ -170,53 +183,94 @@ func (d *DynamicCRUD) validateInput(data map[string]any, isCreate bool) (map[str
 				fmt.Sprintf("字段 %s 类型错误: %v", f.Name, err), nil,
 			)
 		}
+		if coerced == nil {
+			continue
+		}
+		if isCreate && isZeroValue(f.FieldType, coerced) {
+			continue
+		}
 		result[f.ColumnName] = coerced
 	}
 
-	// 创建时检查必填字段
 	if isCreate {
 		for _, f := range d.fields {
-			if f.Required {
-				if _, exists := result[f.ColumnName]; !exists {
-					return nil, appErr.ValidationError(
-						fmt.Sprintf("字段 %s 是必填的", f.Name), nil,
-					)
-				}
+			if _, exists := result[f.ColumnName]; exists {
+				continue
 			}
+			result[f.ColumnName] = typeDefaultValue(f)
 		}
 	}
 
 	return result, nil
 }
 
+// isZeroValue 判断类型的零值，创建模式下前端未填数据时用于跳过。
+func isZeroValue(fieldType string, val any) bool {
+	switch fieldType {
+	case "text":
+		s, ok := val.(string)
+		return ok && s == ""
+	case "integer", "time":
+		n, ok := val.(int64)
+		return ok && n == 0
+	case "real":
+		f, ok := val.(float64)
+		return ok && f == 0.0
+	case "boolean":
+		n, ok := val.(int)
+		return ok && n == 0
+	}
+	return false
+}
+
 // coerceType 将输入值转换为字段类型对应的 Go 类型。
 func coerceType(f *models.Field, val any) (any, error) {
 	if val == nil {
-		if f.Required {
-			return nil, fmt.Errorf("必填字段不能为空")
-		}
+		return nil, nil
+	}
+	if s, ok := val.(string); ok && s == "" {
 		return nil, nil
 	}
 
 	switch f.FieldType {
-	case "string", "text", "json":
+	case "text":
 		return fmt.Sprintf("%v", val), nil
 
-	case "integer":
+	case "integer", "time":
 		switch v := val.(type) {
 		case float64:
 			return int64(v), nil
 		case string:
-			// GORM 的 JSON 解析会把数字变成 float64，string case 很少触发
-			return nil, fmt.Errorf("期望整数类型")
+			v = strings.TrimSpace(v)
+			if v == "" {
+				return nil, nil
+			}
+			n, err := strconv.ParseInt(v, 10, 64)
+			if err != nil {
+				if fv, fe := strconv.ParseFloat(v, 64); fe == nil {
+					return int64(fv), nil
+				}
+				return nil, fmt.Errorf("期望整数类型")
+			}
+			return n, nil
 		default:
-			return val, nil
+			return nil, fmt.Errorf("期望整数类型")
 		}
 
-	case "float":
+	case "real":
 		switch v := val.(type) {
 		case float64:
 			return v, nil
+		case string:
+			v = strings.TrimSpace(v)
+			if v == "" {
+				return nil, nil
+			}
+			n, err := strconv.ParseFloat(v, 64)
+			if err != nil {
+				return nil, fmt.Errorf("期望浮点数类型")
+			}
+			return n, nil
 		default:
 			return nil, fmt.Errorf("期望浮点数类型")
 		}
@@ -242,31 +296,25 @@ func coerceType(f *models.Field, val any) (any, error) {
 			return nil, fmt.Errorf("期望布尔类型")
 		}
 
-	case "datetime":
-		return fmt.Sprintf("%v", val), nil
-
 	default:
 		return val, nil
 	}
 }
 
-// applyWhere 将已构建的 WHERE 条件逐个应用到 GORM 查询。
-// GORM 的 Where 方法支持 Sprintf 风格的占位符，但我们需要精确对应参数。
-// 这里用每次一个条件的方式逐个叠加，确保参数正确。
-func applyWhere(db *gorm.DB, clauses []string, args []any) *gorm.DB {
+// applySquirrelWhere 将 BuildWhere 的 clauses + args 应用到 squirrel SelectBuilder。
+func applySquirrelWhere(builder sq.SelectBuilder, clauses []string, args []any) sq.SelectBuilder {
 	argIdx := 0
 	for _, clause := range clauses {
-		// 计算当前子句需要的占位符数量
 		placeholders := countPlaceholders(clause)
 		if placeholders == 0 {
-			db = db.Where(clause)
+			builder = builder.Where(clause)
 		} else {
 			clauseArgs := args[argIdx : argIdx+placeholders]
-			db = db.Where(clause, clauseArgs...)
+			builder = builder.Where(sq.Expr(clause, clauseArgs...))
 			argIdx += placeholders
 		}
 	}
-	return db
+	return builder
 }
 
 // countPlaceholders 统计 SQL 子句中 ? 占位符的数量。

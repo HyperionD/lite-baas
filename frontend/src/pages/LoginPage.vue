@@ -3,7 +3,7 @@ import { ref, reactive } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
-import { login, getMe } from '../api'
+import { login } from '../api'
 import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
@@ -29,18 +29,9 @@ async function handleLogin() {
 
     authStore.setAuth(token, user)
 
-    // 获取权限信息
-    try {
-      const meResp = await getMe()
-      authStore.setPermissions(meResp.data.permissions || [], meResp.data.bindings || [])
-    } catch {
-      // 权限获取失败不影响登录
-    }
-
     ElMessage.success(`欢迎回来，${user.display_name || user.username}`)
 
-    // 跳转到原始目标页面
-    const redirect = (route.query.redirect as string) || '/projects'
+    const redirect = (route.query.redirect as string) || '/collections'
     router.push(redirect)
   } catch (e: any) {
     const msg = e.response?.data?.error?.message || '登录失败，请检查用户名和密码'
@@ -57,12 +48,12 @@ async function handleLogin() {
       <div class="login-header">
         <div class="login-logo">
           <svg viewBox="0 0 32 32" width="40" height="40">
-            <rect width="32" height="32" rx="6" fill="#1677ff" />
+            <rect width="32" height="32" rx="8" fill="#2563eb" />
             <text x="16" y="22" text-anchor="middle" fill="white" font-size="16" font-weight="bold">B</text>
           </svg>
         </div>
         <h1>lite-baas</h1>
-        <p>低代码 BaaS 平台</p>
+        <p>低代码后端服务平台</p>
       </div>
 
       <el-form class="login-form" @submit.prevent="handleLogin">
@@ -110,15 +101,44 @@ async function handleLogin() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: #f1f5f9;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Subtle decorative elements */
+.login-page::before {
+  content: '';
+  position: absolute;
+  top: -40%;
+  right: -20%;
+  width: 800px;
+  height: 800px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.06) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.login-page::after {
+  content: '';
+  position: absolute;
+  bottom: -30%;
+  left: -15%;
+  width: 600px;
+  height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.04) 0%, transparent 70%);
+  pointer-events: none;
 }
 
 .login-card {
   width: 400px;
   padding: 48px 40px 36px;
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 8px 30px rgba(0, 0, 0, 0.06);
+  position: relative;
+  z-index: 1;
 }
 
 .login-header {
@@ -132,15 +152,17 @@ async function handleLogin() {
 
 .login-header h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: #0f172a;
+  letter-spacing: -0.5px;
 }
 
 .login-header p {
   margin: 8px 0 0;
   font-size: 14px;
-  color: #999;
+  color: #94a3b8;
+  font-weight: 400;
 }
 
 .login-form :deep(.el-input__wrapper) {
@@ -150,7 +172,7 @@ async function handleLogin() {
 .login-footer {
   text-align: center;
   font-size: 12px;
-  color: #bbb;
-  margin-top: 8px;
+  color: #cbd5e1;
+  margin-top: 12px;
 }
 </style>

@@ -17,7 +17,6 @@ api.interceptors.response.use(
   error => {
     if (error.response?.status === 401) {
       localStorage.removeItem('token')
-      // 不在登录页才跳转
       if (window.location.hash !== '#/login') {
         window.location.hash = '#/login'
       }
@@ -26,84 +25,62 @@ api.interceptors.response.use(
   },
 )
 
-// ==================== 项目管理 ====================
-
-export function listProjects() {
-  return api.get('/projects').then(r => r.data)
-}
-
-export function createProject(data: { name: string; slug: string; description: string }) {
-  return api.post('/projects', data).then(r => r.data)
-}
-
-export function getProject(id: number) {
-  return api.get(`/projects/${id}`).then(r => r.data)
-}
-
-export function updateProject(id: number, data: Record<string, any>) {
-  return api.put(`/projects/${id}`, data).then(r => r.data)
-}
-
-export function deleteProject(id: number) {
-  return api.delete(`/projects/${id}`)
-}
-
 // ==================== 数据表管理 ====================
 
-export function listCollections(projectId: number) {
-  return api.get(`/projects/${projectId}/collections`).then(r => r.data)
+export function listCollections() {
+  return api.get('/collections').then(r => r.data)
 }
 
-export function createCollection(projectId: number, data: {
+export function createCollection(data: {
   table_name: string; api_slug?: string; description?: string; fields: any[]
 }) {
-  return api.post(`/projects/${projectId}/collections`, data).then(r => r.data)
+  return api.post('/collections', data).then(r => r.data)
 }
 
-export function updateField(projectId: number, collectionId: number, fieldId: number, data: Record<string, any>) {
-  return api.put(`/projects/${projectId}/collections/${collectionId}/fields/${fieldId}`, data).then(r => r.data)
+export function getCollection(collectionId: number) {
+  return api.get(`/collections/${collectionId}`).then(r => r.data)
 }
 
-export function updateCollection(projectId: number, collectionId: number, data: Record<string, any>) {
-  return api.put(`/projects/${projectId}/collections/${collectionId}`, data).then(r => r.data)
+export function updateCollection(collectionId: number, data: Record<string, any>) {
+  return api.put(`/collections/${collectionId}`, data).then(r => r.data)
 }
 
-export function getCollection(projectId: number, collectionId: number) {
-  return api.get(`/projects/${projectId}/collections/${collectionId}`).then(r => r.data)
+export function deleteCollection(collectionId: number) {
+  return api.delete(`/collections/${collectionId}`)
 }
 
-export function deleteCollection(projectId: number, collectionId: number) {
-  return api.delete(`/projects/${projectId}/collections/${collectionId}`)
+export function addField(collectionId: number, data: any) {
+  return api.post(`/collections/${collectionId}/fields`, data).then(r => r.data)
 }
 
-export function addField(projectId: number, collectionId: number, data: any) {
-  return api.post(`/projects/${projectId}/collections/${collectionId}/fields`, data).then(r => r.data)
+export function updateField(collectionId: number, fieldId: number, data: Record<string, any>) {
+  return api.put(`/collections/${collectionId}/fields/${fieldId}`, data).then(r => r.data)
 }
 
-export function deleteField(projectId: number, collectionId: number, fieldId: number) {
-  return api.delete(`/projects/${projectId}/collections/${collectionId}/fields/${fieldId}`)
+export function deleteField(collectionId: number, fieldId: number) {
+  return api.delete(`/collections/${collectionId}/fields/${fieldId}`)
 }
 
 // ==================== 数据 CRUD ====================
 
-export function listData(projectSlug: string, collectionSlug: string, params?: Record<string, any>) {
-  return api.get(`/data/${projectSlug}/${collectionSlug}`, { params }).then(r => r.data)
+export function listData(collectionSlug: string, params?: Record<string, any>) {
+  return api.get(`/data/${collectionSlug}`, { params }).then(r => r.data)
 }
 
-export function createData(projectSlug: string, collectionSlug: string, data: Record<string, any>) {
-  return api.post(`/data/${projectSlug}/${collectionSlug}`, data).then(r => r.data)
+export function createData(collectionSlug: string, data: Record<string, any>) {
+  return api.post(`/data/${collectionSlug}`, data).then(r => r.data)
 }
 
-export function getData(projectSlug: string, collectionSlug: string, id: number) {
-  return api.get(`/data/${projectSlug}/${collectionSlug}/${id}`).then(r => r.data)
+export function getData(collectionSlug: string, id: number) {
+  return api.get(`/data/${collectionSlug}/${id}`).then(r => r.data)
 }
 
-export function updateData(projectSlug: string, collectionSlug: string, id: number, data: Record<string, any>) {
-  return api.put(`/data/${projectSlug}/${collectionSlug}/${id}`, data).then(r => r.data)
+export function updateData(collectionSlug: string, id: number, data: Record<string, any>) {
+  return api.put(`/data/${collectionSlug}/${id}`, data).then(r => r.data)
 }
 
-export function deleteData(projectSlug: string, collectionSlug: string, id: number) {
-  return api.delete(`/data/${projectSlug}/${collectionSlug}/${id}`)
+export function deleteData(collectionSlug: string, id: number) {
+  return api.delete(`/data/${collectionSlug}/${id}`)
 }
 
 // ==================== 认证 ====================
@@ -146,21 +123,13 @@ export function deleteUser(id: number) {
   return api.delete(`/users/${id}`)
 }
 
-export function setUserRoles(userId: number, roleId: number) {
-  return api.put(`/users/${userId}/roles`, { role_id: roleId }).then(r => r.data)
-}
-
-export function removeUserRole(userId: number, roleId: number) {
-  return api.delete(`/users/${userId}/roles`, { data: { role_id: roleId } })
-}
-
 // ==================== 角色管理 ====================
 
 export function listRoles() {
   return api.get('/roles').then(r => r.data)
 }
 
-export function createRole(data: { name: string; slug: string; description?: string; permission_ids?: number[]; project_id?: number }) {
+export function createRole(data: { name: string; slug: string; description?: string }) {
   return api.post('/roles', data).then(r => r.data)
 }
 
@@ -174,10 +143,6 @@ export function updateRole(id: number, data: Record<string, any>) {
 
 export function deleteRole(id: number) {
   return api.delete(`/roles/${id}`)
-}
-
-export function setRolePermissions(roleId: number, permissionIds: number[]) {
-  return api.put(`/roles/${roleId}/permissions`, { permission_ids: permissionIds }).then(r => r.data)
 }
 
 // ==================== 组织管理 ====================
@@ -202,8 +167,78 @@ export function deleteOrganization(id: number) {
   return api.delete(`/organizations/${id}`)
 }
 
-// ==================== 权限列表 ====================
+// ==================== 菜单管理 ====================
 
-export function listPermissions() {
-  return api.get('/permissions').then(r => r.data)
+export function listMenus() {
+  return api.get('/menus').then(r => r.data)
+}
+
+export function createMenu(data: {
+  name: string; path?: string; icon?: string; parent_id?: number | null;
+  sort_order?: number;
+}) {
+  return api.post('/menus', data).then(r => r.data)
+}
+
+export function getMenu(id: number) {
+  return api.get(`/menus/${id}`).then(r => r.data)
+}
+
+export function updateMenu(id: number, data: Record<string, any>) {
+  return api.put(`/menus/${id}`, data).then(r => r.data)
+}
+
+export function deleteMenu(id: number) {
+  return api.delete(`/menus/${id}`)
+}
+
+// 当前用户可见的菜单树
+export function getMyMenus() {
+  return api.get('/me/menus').then(r => r.data)
+}
+
+// ==================== 页面管理 ====================
+
+export function listPages() {
+  return api.get('/pages').then(r => r.data)
+}
+
+export function createPage(data: { name: string; slug: string; description?: string }) {
+  return api.post('/pages', data).then(r => r.data)
+}
+
+export function getPage(pageId: number) {
+  return api.get(`/pages/${pageId}`).then(r => r.data)
+}
+
+export function updatePage(pageId: number, data: Record<string, any>) {
+  return api.put(`/pages/${pageId}`, data).then(r => r.data)
+}
+
+export function deletePage(pageId: number) {
+  return api.delete(`/pages/${pageId}`)
+}
+
+// ==================== DSL 编辑 API ====================
+
+export function getPageDraft(pageId: number) {
+  return api.get(`/pages/${pageId}/draft`).then(r => r.data)
+}
+
+export function savePageDraft(pageId: number, draftDSL: string) {
+  return api.put(`/pages/${pageId}/draft`, { draft_dsl: draftDSL }).then(r => r.data)
+}
+
+export function publishPage(pageId: number) {
+  return api.post(`/pages/${pageId}/publish`).then(r => r.data)
+}
+
+// ==================== 应用页面渲染 ====================
+
+export function getAppPage(pageSlug: string) {
+  return api.get(`/app/pages/${pageSlug}`).then(r => r.data)
+}
+
+export function getAppPagePreview(pageSlug: string) {
+  return api.get(`/app/pages/${pageSlug}/preview`).then(r => r.data)
 }

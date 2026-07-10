@@ -31,7 +31,10 @@
       "Bash(go build *)",
       "Bash(PORT=8080 DB_PATH=data/lite-baas.db ./bin/lite-baas)",
       "Bash(pkill -f lite-baas)",
-      "Bash(fuser -k 8080/tcp)"
+      "Bash(fuser -k 8080/tcp)",
+      "Bash(npm install *)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8080/health)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\('version:', d.get\\('version'\\)\\); print\\('exports:', json.dumps\\(d.get\\('exports',''\\), indent=2\\)\\)\")"
     ],
     "additionalDirectories": [
       "/media/sac01700/data/project/lite-baas"

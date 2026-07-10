@@ -8,7 +8,7 @@ import (
 	appErr "lite-baas/pkg/errors"
 
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
+	"database/sql"
 )
 
 // OrgHandler 组织机构管理的 HTTP 处理器。
@@ -72,7 +72,7 @@ func (h *OrgHandler) Get(c *gin.Context) {
 
 	org, err := h.orgRepo.FindByID(uint(id))
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if err == sql.ErrNoRows {
 			RespondError(c, appErr.NotFound("组织"))
 		} else {
 			RespondError(c, appErr.Internal("获取组织失败"))
@@ -92,7 +92,7 @@ func (h *OrgHandler) Update(c *gin.Context) {
 
 	org, err := h.orgRepo.FindByID(uint(id))
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if err == sql.ErrNoRows {
 			RespondError(c, appErr.NotFound("组织"))
 		} else {
 			RespondError(c, appErr.Internal("获取组织失败"))
@@ -132,7 +132,7 @@ func (h *OrgHandler) Delete(c *gin.Context) {
 	}
 
 	if _, err := h.orgRepo.FindByID(uint(id)); err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if err == sql.ErrNoRows {
 			RespondError(c, appErr.NotFound("组织"))
 		} else {
 			RespondError(c, appErr.Internal("获取组织失败"))

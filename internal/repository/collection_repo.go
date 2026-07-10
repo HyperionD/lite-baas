@@ -1,74 +1,227 @@
 package repository
 
 import (
+	"database/sql"
+	"fmt"
+	"strings"
+
+	"lite-baas/internal/database"
 	"lite-baas/internal/models"
 
-	"gorm.io/gorm"
+	sq "github.com/Masterminds/squirrel"
 )
 
 // CollectionRepo 数据表访问层。
 type CollectionRepo struct {
-	db *gorm.DB
+	db *sql.DB
 }
 
-func NewCollectionRepo(db *gorm.DB) *CollectionRepo {
+func NewCollectionRepo(db *sql.DB) *CollectionRepo {
 	return &CollectionRepo{db: db}
 }
 
+var collectionCols = []string{"id", "table_name", "api_slug", "description", "is_system", "created_at", "updated_at"}
+
+func scanCollection(row *sql.Row) (*models.Collection, error) {
+	c := &models.Collection{}
+	err := row.Scan(&c.ID, &c.DbTableName, &c.APISlug, &c.Description, &c.IsSystem, &c.CreatedAt, &c.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
 func (r *CollectionRepo) Create(c *models.Collection) error {
-	return r.db.Create(c).Error
+	sqlStr, args, err := sq.Insert(database.TableCollections).
+		Columns("table_name", "api_slug", "description", "is_system", "created_at", "updated_at").
+		Values(c.DbTableName, c.APISlug, c.Description, boolToInt(c.IsSystem),
+			sq.Expr("datetime('now')"), sq.Expr("datetime('now')")).
+		ToSql()
+	if err != nil {
+		return err
+	}
+	result, err := r.db.Exec(sqlStr, args...)
+	if err != nil {
+		return fmt.Errorf("CollectionRepo.Create: %w", err)
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return err
+	}
+	c.ID = uint(id)
+	return nil
 }
 
-// FindAll 获取指定项目下的所有集合，预加载字段（按 sort_order 排序）。
-func (r *CollectionRepo) FindAll(projectID uint) ([]models.Collection, error) {
+func (r *CollectionRepo) FindAll() ([]models.Collection, error) {
+	sqlStr, args, _ := sq.Select(collectionCols...).From(database.TableCollections).OrderBy("created_at DESC").ToSql()
+	rows, err := r.db.Query(sqlStr, args...)
+	if err != nil {
+		return nil, err
+	}
+
+	// 先读取所有集合，关闭 rows，避免嵌套查询死锁
 	var collections []models.Collection
-	err := r.db.Where("project_id = ?", projectID).
-		Preload("Fields", func(db *gorm.DB) *gorm.DB {
-			return db.Order("sort_order ASC")
-		}).Order("created_at DESC").Find(&collections).Error
-	return collections, err
+	var ids []uint
+	for rows.Next() {
+		var c models.Collection
+		if err := rows.Scan(&c.ID, &c.DbTableName, &c.APISlug, &c.Description, &c.IsSystem, &c.CreatedAt, &c.UpdatedAt); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		collections = append(collections, c)
+		ids = append(ids, c.ID)
+	}
+	rows.Close()
+
+	if collections == nil {
+		collections = []models.Collection{}
+		return collections, nil
+	}
+
+	// 批量加载所有字段（一次查询，按 collection_id 分组）
+	fieldsMap, err := r.loadAllFields(ids)
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range collections {
+		collections[i].Fields = fieldsMap[collections[i].ID]
+	}
+
+	return collections, nil
 }
 
-// FindByID 根据 ID 查找集合，预加载字段和所属项目。
 func (r *CollectionRepo) FindByID(id uint) (*models.Collection, error) {
-	var c models.Collection
-	err := r.db.Preload("Fields", func(db *gorm.DB) *gorm.DB {
-		return db.Order("sort_order ASC")
-	}).Preload("Project").First(&c, id).Error
+	sqlStr, args, _ := sq.Select(collectionCols...).From(database.TableCollections).Where("id = ?", id).ToSql()
+	c, err := scanCollection(r.db.QueryRow(sqlStr, args...))
 	if err != nil {
 		return nil, err
 	}
-	return &c, nil
+	c.Fields, err = r.loadFields(c.ID)
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
-// FindByTableName 根据项目ID和物理表名查找数据表。
-func (r *CollectionRepo) FindByTableName(projectID uint, tableName string) (*models.Collection, error) {
-	var c models.Collection
-	err := r.db.Where("project_id = ? AND table_name = ?", projectID, tableName).
-		Preload("Fields").First(&c).Error
+func (r *CollectionRepo) FindByTableName(tableName string) (*models.Collection, error) {
+	sqlStr, args, _ := sq.Select(collectionCols...).From(database.TableCollections).Where("table_name = ?", tableName).ToSql()
+	c, err := scanCollection(r.db.QueryRow(sqlStr, args...))
 	if err != nil {
 		return nil, err
 	}
-	return &c, nil
+	c.Fields, err = r.loadFields(c.ID)
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
-// FindByAPISlug 根据项目 ID 和 API 路径段查找数据表（预加载字段）。
-func (r *CollectionRepo) FindByAPISlug(projectID uint, apiSlug string) (*models.Collection, error) {
-	var c models.Collection
-	err := r.db.Where("project_id = ? AND api_slug = ?", projectID, apiSlug).
-		Preload("Fields", func(db *gorm.DB) *gorm.DB {
-			return db.Order("sort_order ASC")
-		}).First(&c).Error
+func (r *CollectionRepo) FindByAPISlug(apiSlug string) (*models.Collection, error) {
+	sqlStr, args, _ := sq.Select(collectionCols...).From(database.TableCollections).Where("api_slug = ?", apiSlug).ToSql()
+	c, err := scanCollection(r.db.QueryRow(sqlStr, args...))
 	if err != nil {
 		return nil, err
 	}
-	return &c, nil
+	c.Fields, err = r.loadFields(c.ID)
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 func (r *CollectionRepo) Update(c *models.Collection) error {
-	return r.db.Save(c).Error
+	sqlStr, args, _ := sq.Update(database.TableCollections).
+		Set("table_name", c.DbTableName).
+		Set("api_slug", c.APISlug).
+		Set("description", c.Description).
+		Set("is_system", boolToInt(c.IsSystem)).
+		Set("updated_at", sq.Expr("datetime('now')")).
+		Where("id = ?", c.ID).ToSql()
+	_, err := r.db.Exec(sqlStr, args...)
+	return err
 }
 
 func (r *CollectionRepo) Delete(id uint) error {
-	return r.db.Delete(&models.Collection{}, id).Error
+	sqlStr, args, _ := sq.Delete(database.TableCollections).Where("id = ?", id).ToSql()
+	_, err := r.db.Exec(sqlStr, args...)
+	return err
+}
+
+func (r *CollectionRepo) loadFields(collectionID uint) ([]models.Field, error) {
+	rows, err := r.db.Query(
+		"SELECT id, collection_id, name, column_name, field_type, required, \"unique\", default_value, max_length, sort_order, is_indexed, created_at, updated_at FROM "+
+			database.TableFields+" WHERE collection_id = ? ORDER BY sort_order ASC",
+		collectionID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var fields []models.Field
+	for rows.Next() {
+		var f models.Field
+		if err := rows.Scan(&f.ID, &f.CollectionID, &f.Name, &f.ColumnName, &f.FieldType,
+			&f.Required, &f.Unique, &f.DefaultValue, &f.MaxLength,
+			&f.SortOrder, &f.IsIndexed, &f.CreatedAt, &f.UpdatedAt); err != nil {
+			return nil, err
+		}
+		fields = append(fields, f)
+	}
+	if fields == nil {
+		fields = []models.Field{}
+	}
+	return fields, rows.Err()
+}
+
+// loadAllFields 批量加载多个集合的字段，返回 collectionID → []Field 的映射。
+func (r *CollectionRepo) loadAllFields(collectionIDs []uint) (map[uint][]models.Field, error) {
+	if len(collectionIDs) == 0 {
+		return map[uint][]models.Field{}, nil
+	}
+
+	// 构建 IN 查询的占位符
+	placeholders := make([]string, len(collectionIDs))
+	args := make([]any, len(collectionIDs))
+	for i, id := range collectionIDs {
+		placeholders[i] = "?"
+		args[i] = id
+	}
+
+	query := "SELECT id, collection_id, name, column_name, field_type, required, \"unique\", default_value, max_length, sort_order, is_indexed, created_at, updated_at FROM " +
+		database.TableFields + " WHERE collection_id IN (" + strings.Join(placeholders, ",") + ") ORDER BY collection_id, sort_order ASC"
+
+	rows, err := r.db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	result := make(map[uint][]models.Field)
+	for rows.Next() {
+		var f models.Field
+		if err := rows.Scan(&f.ID, &f.CollectionID, &f.Name, &f.ColumnName, &f.FieldType,
+			&f.Required, &f.Unique, &f.DefaultValue, &f.MaxLength,
+			&f.SortOrder, &f.IsIndexed, &f.CreatedAt, &f.UpdatedAt); err != nil {
+			return nil, err
+		}
+		result[f.CollectionID] = append(result[f.CollectionID], f)
+	}
+
+	// 确保每个 collectionID 都有至少一个空数组
+	for _, id := range collectionIDs {
+		if _, ok := result[id]; !ok {
+			result[id] = []models.Field{}
+		}
+	}
+
+	return result, rows.Err()
+}
+
+func boolToInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }

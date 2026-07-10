@@ -15,16 +15,14 @@ import (
 
 // AuthHandler 认证相关的 HTTP 处理器。
 type AuthHandler struct {
-	userRepo   *repository.UserRepo
-	uprRepo    *repository.UserProjectRoleRepo
-	cfg        *config.Config
+	userRepo *repository.UserRepo
+	cfg      *config.Config
 }
 
 // NewAuthHandler 创建 AuthHandler 实例。
-func NewAuthHandler(userRepo *repository.UserRepo, uprRepo *repository.UserProjectRoleRepo, cfg *config.Config) *AuthHandler {
+func NewAuthHandler(userRepo *repository.UserRepo, cfg *config.Config) *AuthHandler {
 	return &AuthHandler{
 		userRepo: userRepo,
-		uprRepo:  uprRepo,
 		cfg:      cfg,
 	}
 }
@@ -83,24 +81,10 @@ func (h *AuthHandler) Me(c *gin.Context) {
 		return
 	}
 
-	// 查询用户权限列表
-	permissions, err := h.userRepo.FindAllPermissions(user.ID)
-	if err != nil {
-		permissions = []string{}
-	}
-
-	// 查询用户的角色绑定
-	bindings, _ := h.uprRepo.FindByUser(user.ID)
-	if bindings == nil {
-		bindings = []models.UserProjectRole{}
-	}
-
 	user.PasswordHash = ""
 
 	Success(c, map[string]any{
-		"user":        user,
-		"permissions": permissions,
-		"bindings":    bindings,
+		"user": user,
 	})
 }
 
@@ -177,33 +161,4 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 		User:      user,
 		ExpiresIn: expiresIn,
 	})
-}
-
-// permissionInfo 权限信息（用于列表展示）。
-type permissionInfo struct {
-	Code        string `json:"code"`
-	Name        string `json:"name"`
-	Resource    string `json:"resource"`
-	Action      string `json:"action"`
-	Description string `json:"description"`
-}
-
-// GetPermissions 获取所有可用权限列表 GET /api/v1/permissions
-func (h *AuthHandler) GetPermissions(c *gin.Context) {
-	permissions := []permissionInfo{
-		{Code: "project:read", Name: "查看项目", Resource: "project", Action: "read", Description: "查看项目列表和详情"},
-		{Code: "project:create", Name: "创建项目", Resource: "project", Action: "create", Description: "创建新项目"},
-		{Code: "project:update", Name: "更新项目", Resource: "project", Action: "update", Description: "修改项目信息"},
-		{Code: "project:delete", Name: "删除项目", Resource: "project", Action: "delete", Description: "删除项目及所有关联数据"},
-		{Code: "collection:read", Name: "查看数据表", Resource: "collection", Action: "read", Description: "查看数据表定义和字段"},
-		{Code: "collection:create", Name: "创建数据表", Resource: "collection", Action: "create", Description: "创建新的数据表"},
-		{Code: "collection:update", Name: "更新数据表", Resource: "collection", Action: "update", Description: "修改数据表和字段定义"},
-		{Code: "collection:delete", Name: "删除数据表", Resource: "collection", Action: "delete", Description: "删除数据表及所有记录"},
-		{Code: "data:read", Name: "读取数据", Resource: "data", Action: "read", Description: "查询和读取数据记录"},
-		{Code: "data:create", Name: "创建数据", Resource: "data", Action: "create", Description: "新增数据记录"},
-		{Code: "data:update", Name: "更新数据", Resource: "data", Action: "update", Description: "修改数据记录"},
-		{Code: "data:delete", Name: "删除数据", Resource: "data", Action: "delete", Description: "删除数据记录（软删除）"},
-		{Code: "rbac:manage", Name: "RBAC管理", Resource: "rbac", Action: "manage", Description: "管理用户、角色和组织机构"},
-	}
-	Success(c, permissions)
 }
