@@ -345,7 +345,7 @@ async function handleSaveData() {
     // 过滤掉系统字段
     const payload: Record<string, any> = {}
     for (const key of Object.keys(dataForm.value)) {
-      if (!['id', 'created_at', 'updated_at', '_deleted_at'].includes(key)) {
+      if (!['id', 'created_at', 'updated_at'].includes(key)) {
         payload[key] = dataForm.value[key]
       }
     }
@@ -378,11 +378,36 @@ async function handleDeleteData(id: number) {
 
 // ===== Schema 信息 =====
 const schemaDialogVisible = ref(false)
+const apiDocDialogVisible = ref(false)
 const systemFields = [
   { name: 'id', column_name: 'id', field_type: 'integer', is_system: true },
   { name: '创建时间', column_name: 'created_at', field_type: 'datetime', is_system: true },
   { name: '更新时间', column_name: 'updated_at', field_type: 'datetime', is_system: true },
-  { name: '删除标记', column_name: '_deleted_at', field_type: 'datetime', is_system: true },
+]
+
+const dsMap = computed(() => {
+  const map: Record<number, string> = {}
+  for (const ds of dsList.value) {
+    map[ds.id] = ds.name
+  }
+  return map
+})
+
+const queryParams = [
+  { param: 'page', type: 'int', desc: '页码，从 1 开始（默认 1）' },
+  { param: 'page_size', type: 'int', desc: '每页条数（默认 20，最大 100）' },
+  { param: 'sort', type: 'string', desc: '排序字段，前缀 - 表示降序，如 -created_at' },
+  { param: '<field>__eq', type: 'any', desc: '等于' },
+  { param: '<field>__neq', type: 'any', desc: '不等于' },
+  { param: '<field>__gt', type: 'any', desc: '大于' },
+  { param: '<field>__gte', type: 'any', desc: '大于等于' },
+  { param: '<field>__lt', type: 'any', desc: '小于' },
+  { param: '<field>__lte', type: 'any', desc: '小于等于' },
+  { param: '<field>__contains', type: 'string', desc: '包含（LIKE %%val%%）' },
+  { param: '<field>__startswith', type: 'string', desc: '以...开头' },
+  { param: '<field>__endswith', type: 'string', desc: '以...结尾' },
+  { param: '<field>__in', type: 'string', desc: '在列表中（逗号分隔）' },
+  { param: '<field>__isnull', type: 'bool', desc: '是否为空' },
 ]
 
 const apiBaseURL = computed(() => {
@@ -422,6 +447,9 @@ onMounted(() => {
           >
             <div class="cm-col-name">{{ col.table_name }}</div>
             <div class="cm-col-meta">{{ col.fields?.length || 0 }} 个字段</div>
+            <div class="cm-col-meta" v-if="col.datasource_id" style="font-size:11px;color:#74b9ff">
+              {{ dsMap[col.datasource_id] || '数据源#' + col.datasource_id }}
+            </div>
             <div class="cm-col-actions">
               <el-button size="small" text :icon="Edit" @click.stop="openEditDialog(col)" />
               <el-button size="small" text type="danger" :icon="Delete" @click.stop="handleDeleteCollection(col)" />
@@ -437,9 +465,13 @@ onMounted(() => {
             <div>
               <h3>{{ activeCollection.table_name }}</h3>
               <span class="cm-api-slug">API: {{ apiBaseURL }}</span>
+              <span v-if="activeCollection.datasource_id" class="cm-api-slug" style="margin-left:12px">
+                数据源: {{ dsMap[activeCollection.datasource_id] || '数据源#' + activeCollection.datasource_id }}
+              </span>
             </div>
             <div style="display:flex;gap:8px">
               <el-button size="small" @click="schemaDialogVisible = true">Schema</el-button>
+              <el-button size="small" @click="apiDocDialogVisible = true">API 文档</el-button>
               <el-button size="small" @click="fieldAddDialogVisible = true" :icon="Plus">添加字段</el-button>
             </div>
           </div>
@@ -665,7 +697,50 @@ onMounted(() => {
       </template>
     </el-dialog>
 
-    <!-- 数据 CRUD 对话框 -->
+    <!-- API 文档对话框 -->
+    <el-dialog v-model="apiDocDialogVisible" title="API 接口文档" width="580px">
+      <template v-if="activeCollection">
+        <div class="api-doc">
+          <div class="api-endpoint">
+            <span class="api-method api-method-get">GET</span>
+            <code>/api/v1/data/{{ activeCollection.api_slug }}</code>
+            <span class="api-desc">列表查询（支持过滤、排序、分页）</span>
+          </div>
+          <div class="api-endpoint">
+            <span class="api-method api-method-post">POST</span>
+            <code>/api/v1/data/{{ activeCollection.api_slug }}</code>
+            <span class="api-desc">创建记录</span>
+          </div>
+          <div class="api-endpoint">
+            <span class="api-method api-method-get">GET</span>
+            <code>/api/v1/data/{{ activeCollection.api_slug }}/:id</code>
+            <span class="api-desc">获取单条记录</span>
+          </div>
+          <div class="api-endpoint">
+            <span class="api-method api-method-put">PUT</span>
+            <code>/api/v1/data/{{ activeCollection.api_slug }}/:id</code>
+            <span class="api-desc">更新记录（部分更新）</span>
+          </div>
+          <div class="api-endpoint">
+            <span class="api-method api-method-delete">DELETE</span>
+            <code>/api/v1/data/{{ activeCollection.api_slug }}/:id</code>
+            <span class="api-desc">删除记录</span>
+          </div>
+
+          <h4 style="margin-top:20px">查询参数</h4>
+          <el-table :data="queryParams" size="small" stripe>
+            <el-table-column prop="param" label="参数" width="160" />
+            <el-table-column prop="type" label="类型" width="80" />
+            <el-table-column prop="desc" label="说明" />
+          </el-table>
+
+          <h4 style="margin-top:16px">字段过滤示例</h4>
+          <div class="api-example">
+            <code>?title__contains=hello&amp;price__gte=10&amp;sort=-created_at&amp;page=1&amp;page_size=20</code>
+          </div>
+        </div>
+      </template>
+    </el-dialog>
     <el-dialog v-model="dataDialogVisible" :title="dataDialogTitle" width="520px" destroy-on-close>
       <el-form v-if="activeCollection" label-width="100px">
         <el-form-item v-for="f in activeCollection.fields" :key="f.id" :label="f.name">
@@ -831,4 +906,38 @@ onMounted(() => {
   color: #bfbfbf;
   font-size: 16px;
 }
+
+/* API 文档 */
+.api-doc { font-size: 14px; }
+.api-endpoint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+.api-endpoint:last-child { border-bottom: none; }
+.api-method {
+  display: inline-block;
+  width: 64px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  text-align: center;
+  font-weight: bold;
+  font-size: 12px;
+  color: #fff;
+}
+.api-method-get { background: #52c41a; }
+.api-method-post { background: #1890ff; }
+.api-method-put { background: #faad14; color: #333; }
+.api-method-delete { background: #f5222d; }
+.api-endpoint code { flex: 1; font-size: 13px; color: #333; }
+.api-desc { font-size: 12px; color: #8c8c8c; }
+.api-example {
+  background: #f6f8fa;
+  padding: 10px 14px;
+  border-radius: 4px;
+  margin-top: 8px;
+}
+.api-example code { font-size: 13px; word-break: break-all; }
 </style>
