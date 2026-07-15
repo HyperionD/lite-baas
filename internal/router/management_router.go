@@ -119,4 +119,17 @@ func registerManagementRoutes(v1 *gin.RouterGroup, h *Handlers, userRepo *rbac.U
 		licenseRoutes.GET("/status", h.License.Status)
 		licenseRoutes.POST("/activate", h.License.Activate)
 	}
+
+	// 数据源管理
+	ds := v1.Group("/datasources")
+	{
+		ds.GET("", h.DataSource.List)
+		ds.POST("", h.DataSource.Create)
+		ds.GET("/:id", h.DataSource.Get)
+		ds.PUT("/:id", h.DataSource.Update)
+		ds.DELETE("/:id", h.DataSource.Delete)
+		ds.POST("/:id/test", h.DataSource.Test)
+		ds.GET("/:id/tables", h.DataSource.Tables)
+		ds.GET("/:id/tables/:tname/columns", h.DataSource.Columns)
+	}
 }

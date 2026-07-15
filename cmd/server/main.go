@@ -5,9 +5,15 @@ import (
 
 	"lite-baas/internal/appdev"
 	"lite-baas/internal/baas"
+	"lite-baas/internal/datasource"
 	"lite-baas/internal/rbac"
 	"lite-baas/internal/router"
 	"lite-baas/internal/workflow"
+
+	_ "github.com/go-sql-driver/mysql"
+	_ "github.com/lib/pq"
+	_ "github.com/mattn/go-sqlite3"
+	_ "gitee.com/chunanyong/dm"
 )
 
 func main() {
@@ -30,7 +36,15 @@ func main() {
 	if err := workflow.Migrate(db); err != nil {
 		log.Fatalf("[main] workflow 迁移失败: %v", err)
 	}
+	if err := datasource.Migrate(db); err != nil {
+		log.Fatalf("[main] datasource 迁移失败: %v", err)
+	}
 	rbac.Seed(db)
+
+	// 多数据源管理器（外部数据源连接池）
+	dsManager := datasource.NewManager(cfg.JWTSecret, db)
+	dsRepo := dsManager.Repo()
+	dsHandler := datasource.NewDataSourceHandler(dsRepo, dsManager)
 
 	// baas 数据平台
 	collectionRepo := baas.NewCollectionRepo(db)
@@ -67,6 +81,7 @@ func main() {
 
 	r := router.Setup(&router.Handlers{
 		Collection: collectionH, Field: fieldH, Data: dataH,
+		DataSource: dsHandler,
 		Auth: authH, User: userH, Role: roleH, Org: orgH,
 		Page: pageH, Menu: menuH, Workflow: workflowH, License: licenseH,
 	}, cfg, userRepo)

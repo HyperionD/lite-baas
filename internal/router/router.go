@@ -7,6 +7,7 @@ import (
 
 	"lite-baas/internal/appdev"
 	"lite-baas/internal/baas"
+	"lite-baas/internal/datasource"
 	"lite-baas/internal/rbac"
 	"lite-baas/internal/workflow"
 
@@ -15,9 +16,10 @@ import (
 
 // Handlers 聚合所有 HTTP 处理器。
 type Handlers struct {
-	Collection *baas.CollectionHandler
-	Field      *baas.FieldHandler
-	Data       *baas.DataHandler
+	Collection  *baas.CollectionHandler
+	Field       *baas.FieldHandler
+	Data        *baas.DataHandler
+	DataSource  *datasource.DataSourceHandler
 	Auth       *rbac.AuthHandler
 	User       *rbac.UserHandler
 	Role       *rbac.RoleHandler
