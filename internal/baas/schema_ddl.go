@@ -84,8 +84,8 @@ func generateCreateTableSQL(tableName string, fields []Field, d dialect.Dialect)
 		cols = append(cols, col)
 	}
 
-	cols = append(cols, fmt.Sprintf("created_at %s DEFAULT %s", d.LogicalToNative("time"), d.NowExpr()))
-	cols = append(cols, fmt.Sprintf("updated_at %s DEFAULT %s", d.LogicalToNative("time"), d.NowExpr()))
+	cols = append(cols, fmt.Sprintf("created_at %s DEFAULT (%s)", d.LogicalToNative("time"), d.NowExpr()))
+	cols = append(cols, fmt.Sprintf("updated_at %s DEFAULT (%s)", d.LogicalToNative("time"), d.NowExpr()))
 
 	return fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s (\n  %s\n)", d.QuoteIdent(tableName), strings.Join(cols, ",\n  "))
 }
