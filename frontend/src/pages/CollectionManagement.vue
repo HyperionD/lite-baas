@@ -701,6 +701,28 @@ onMounted(() => {
     <el-dialog v-model="apiDocDialogVisible" title="API 接口文档" width="580px">
       <template v-if="activeCollection">
         <div class="api-doc">
+          <h4 style="margin-top:0">认证方式</h4>
+          <div class="api-auth-info">
+            <p>所有 API 均需在请求头中携带 JWT Token：</p>
+            <div class="api-example">
+              <code>Authorization: Bearer &lt;token&gt;</code>
+            </div>
+            <p style="margin-top:8px">获取 Token（默认管理员账号）：</p>
+            <div class="api-endpoint" style="border:none;padding:4px 0">
+              <span class="api-method api-method-post">POST</span>
+              <code>/api/v1/auth/login</code>
+            </div>
+            <div class="api-example">
+              <code>curl -X POST http://localhost:8080/api/v1/auth/login \</code><br>
+              <code>  -H 'Content-Type: application/json' \</code><br>
+              <code>  -d '{"username":"admin","password":"admin123"}'</code>
+            </div>
+            <p style="margin-top:8px;font-size:12px;color:#8c8c8c">
+              响应中的 <code>data.token</code> 即为 Bearer Token
+            </p>
+          </div>
+
+          <h4 style="margin-top:20px">数据 CRUD 接口</h4>
           <div class="api-endpoint">
             <span class="api-method api-method-get">GET</span>
             <code>/api/v1/data/{{ activeCollection.api_slug }}</code>
