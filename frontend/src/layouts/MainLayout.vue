@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  DataBoard, FolderOpened, Fold, Expand, Setting, User, UserFilled, SwitchButton, ArrowDown, Document, ArrowRight, Menu, HomeFilled, Grid, Collection, Close, Share, Bell,
+  DataBoard, FolderOpened, Fold, Expand, Setting, User, UserFilled, SwitchButton, ArrowDown, Document, ArrowRight, Menu, HomeFilled, Grid, Collection, Close, Share, Bell, Connection,
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
@@ -32,6 +32,7 @@ const adminMenuItems = [
   { path: '/users', icon: User, title: '用户管理' },
   { path: '/roles', icon: Setting, title: '角色管理' },
   { path: '/orgs', icon: DataBoard, title: '组织管理' },
+  { path: '/datasources', icon: Connection, title: '数据源管理' },
 ]
 
 // 动态菜单（从数据库获取，无分组标签）

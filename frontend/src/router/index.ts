@@ -11,6 +11,7 @@ const router = createRouter({
     { path: '/orgs', name: 'orgs', component: () => import('../pages/OrgList.vue'), meta: { requiresAuth: true } },
     { path: '/menus', name: 'menus', component: () => import('../pages/MenuManagement.vue'), meta: { requiresAuth: true } },
     { path: '/pages', name: 'page-list', component: () => import('../pages/PageList.vue'), meta: { requiresAuth: true } },
+    { path: '/datasources', name: 'datasources', component: () => import('../pages/DataSourceManagement.vue'), meta: { requiresAuth: true } },
     { path: '/pages/:pageId/builder', name: 'page-builder', component: () => import('../pages/PageBuilder.vue'), meta: { requiresAuth: true } },
     { path: '/app/:page_slug', name: 'app-page', component: () => import('../pages/AppPage.vue'), meta: { requiresAuth: true } },
     { path: '/workflows', name: 'workflow-list', component: () => import('../pages/WorkflowList.vue'), meta: { requiresAuth: true } },

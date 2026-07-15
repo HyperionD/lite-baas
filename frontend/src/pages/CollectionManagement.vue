@@ -2,16 +2,20 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh, Delete, Edit, Search } from '@element-plus/icons-vue'
+import ImportCollectionDialog from '../components/ImportCollectionDialog.vue'
 import {
   listCollections, createCollection, getCollection, updateCollection, deleteCollection,
   addField, updateField, deleteField,
   listData, createData, updateData as updateDataApi, deleteData as deleteDataApi,
+  listDataSources,
 } from '../api'
 
 // ===== 集合管理 =====
 const collections = ref<any[]>([])
 const collectionsLoading = ref(false)
 const activeCollectionId = ref<number | null>(null)
+const dsList = ref<any[]>([])
+const importVisible = ref(false)
 
 const activeCollection = computed(() => {
   return collections.value.find(c => c.id === activeCollectionId.value) || null
@@ -29,12 +33,22 @@ async function fetchCollections() {
   }
 }
 
+async function loadDs() {
+  try {
+    const res = await listDataSources()
+    dsList.value = res.data || []
+  } catch { /* ignore */ }
+}
+
 // ===== 创建集合对话框 =====
 const createDialogVisible = ref(false)
 const createForm = ref({
   table_name: '',
   api_slug: '',
   description: '',
+  datasource_id: null as number | null,
+  mode: 'create' as 'create'|'import',
+  source_table: '',
   fields: [{ name: '', field_type: 'text', default_value: '' }] as any[],
 })
 
@@ -60,17 +74,39 @@ function removeFieldRow(index: number) {
 
 async function handleCreateCollection() {
   try {
-    await createCollection(createForm.value)
+    if (createForm.value.mode === 'import') {
+      await createCollection({
+        table_name: createForm.value.source_table,
+        api_slug: createForm.value.api_slug || createForm.value.source_table,
+        description: createForm.value.description,
+        datasource_id: createForm.value.datasource_id,
+        mode: 'import',
+        source_table: createForm.value.source_table,
+        fields: [],
+      } as any)
+    } else {
+      await createCollection(createForm.value as any)
+    }
     ElMessage.success('数据表创建成功')
     createDialogVisible.value = false
-    createForm.value = {
-      table_name: '', api_slug: '', description: '',
-      fields: [{ name: '', field_type: 'text', default_value: '' }],
-    }
+    resetCreateForm()
     fetchCollections()
   } catch (e: any) {
     ElMessage.error(e.response?.data?.error?.message || '创建失败')
   }
+}
+
+function resetCreateForm() {
+  createForm.value = {
+    table_name: '', api_slug: '', description: '',
+    datasource_id: null, mode: 'create', source_table: '',
+    fields: [{ name: '', field_type: 'text', default_value: '' }],
+  }
+}
+
+function onImported(payload: { datasource_id: number; source_table: string }) {
+  createForm.value.datasource_id = payload.datasource_id
+  createForm.value.source_table = payload.source_table
 }
 
 // ===== 编辑集合对话框 =====
@@ -110,8 +146,8 @@ async function handleAddFieldInEdit() {
 async function handleDeleteFieldInEdit(f: any) {
   if (!editingCollectionId.value) return
   try {
-    await ElMessageBox.confirm(`确定要删除字段 "${f.name}" 吗？`, '删除确认', {
-      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
+    await ElMessageBox.confirm(`确认删除字段「${f.name}」？将同时删除外部库中该列及数据，不可恢复。`, '危险操作', {
+      type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消',
     })
     await deleteField(editingCollectionId.value, f.id)
     ElMessage.success('字段已删除')
@@ -193,8 +229,8 @@ async function handleUpdateField() {
 async function handleDeleteField(fieldId: number) {
   if (!activeCollectionId.value) return
   try {
-    await ElMessageBox.confirm('确定要删除该字段吗？数据将丢失。', '删除确认', {
-      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
+    await ElMessageBox.confirm('确认删除该字段？将同时删除外部库中该列及数据，不可恢复。', '危险操作', {
+      type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消',
     })
     await deleteField(activeCollectionId.value, fieldId)
     ElMessage.success('字段已删除')
@@ -355,6 +391,7 @@ const apiBaseURL = computed(() => {
 
 onMounted(() => {
   fetchCollections()
+  loadDs()
 })
 </script>
 
@@ -478,6 +515,24 @@ onMounted(() => {
         <el-form-item label="描述">
           <el-input v-model="createForm.description" type="textarea" :rows="2" />
         </el-form-item>
+        <el-form-item label="模式">
+          <el-radio-group v-model="createForm.mode">
+            <el-radio value="create">新建表</el-radio>
+            <el-radio value="import">导入已有表</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="数据源">
+          <el-select v-model="createForm.datasource_id" clearable placeholder="本地 SQLite" style="width:100%">
+            <el-option v-for="s in dsList" :key="s.id" :label="s.name" :value="s.id" />
+          </el-select>
+        </el-form-item>
+        <template v-if="createForm.mode === 'import'">
+          <el-form-item label="源表">
+            <el-button @click="importVisible = true">选择已有表…</el-button>
+            <span v-if="createForm.source_table" class="ml-2" style="margin-left:8px;color:#909399">{{ createForm.source_table }}</span>
+          </el-form-item>
+        </template>
+        <template v-if="createForm.mode === 'create'">
         <el-form-item label="字段定义">
           <div style="width:100%">
             <div v-for="(f, i) in createForm.fields" :key="i" style="display:flex;gap:8px;margin-bottom:4px">
@@ -496,7 +551,10 @@ onMounted(() => {
             <el-button size="small" text @click="addFieldRow">+ 添加字段</el-button>
           </div>
         </el-form-item>
+      </template>
       </el-form>
+
+      <ImportCollectionDialog v-model:visible="importVisible" @imported="onImported" />
       <template #footer>
         <el-button @click="createDialogVisible = false">取消</el-button>
         <el-button type="primary" @click="handleCreateCollection" :disabled="!createForm.table_name">创建</el-button>

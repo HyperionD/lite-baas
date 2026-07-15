@@ -33,6 +33,7 @@ export function listCollections() {
 
 export function createCollection(data: {
   table_name: string; api_slug?: string; description?: string; fields: any[]
+  datasource_id?: number | null; mode?: 'create'|'import'; source_table?: string
 }) {
   return api.post('/collections', data).then(r => r.data)
 }
@@ -304,4 +305,34 @@ export function getLicenseStatus() {
 }
 export function activateLicense(key: string) {
   return api.post('/license/activate', { key }).then(r => r.data)
+}
+
+// ==================== 数据源管理 ====================
+export function listDataSources() {
+  return api.get('/datasources').then(r => r.data)
+}
+export function createDataSource(data: {
+  name: string; driver: 'sqlite'|'mysql'|'postgres'|'dm';
+  host?: string; port?: number; db_name?: string; username?: string;
+  password?: string; ssl_mode?: string; conn_params?: string
+}) {
+  return api.post('/datasources', data).then(r => r.data)
+}
+export function getDataSource(id: number) {
+  return api.get(`/datasources/${id}`).then(r => r.data)
+}
+export function updateDataSource(id: number, data: Record<string, any>) {
+  return api.put(`/datasources/${id}`, data).then(r => r.data)
+}
+export function deleteDataSource(id: number) {
+  return api.delete(`/datasources/${id}`)
+}
+export function testDataSource(id: number) {
+  return api.post(`/datasources/${id}/test`).then(r => r.data)
+}
+export function listDataSourceTables(id: number) {
+  return api.get(`/datasources/${id}/tables`).then(r => r.data)
+}
+export function inspectTableColumns(id: number, tableName: string) {
+  return api.get(`/datasources/${id}/tables/${encodeURIComponent(tableName)}/columns`).then(r => r.data)
 }
