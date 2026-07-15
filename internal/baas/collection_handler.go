@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"lite-baas/pkg/dialect"
 	appErr "lite-baas/pkg/errors"
 	"lite-baas/pkg/dbutil"
 	"lite-baas/pkg/httpresp"
@@ -88,7 +89,7 @@ func (h *CollectionHandler) Create(c *gin.Context) {
 		}
 	}
 
-	ddl := generateCreateTableSQL(tableName, fields)
+	ddl := generateCreateTableSQL(tableName, fields, dialect.SQLiteDialect{})
 	if _, err := h.db.Exec(ddl); err != nil {
 		httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("创建数据表失败: %v", err)))
 		return
@@ -121,7 +122,7 @@ func (h *CollectionHandler) Create(c *gin.Context) {
 		return nil
 	})
 	if err != nil {
-		h.db.Exec(fmt.Sprintf("DROP TABLE IF EXISTS %s", tableName))
+		h.db.Exec(generateDropTableSQL(tableName, dialect.SQLiteDialect{}))
 		httpresp.RespondError(c, appErr.Conflict("数据表已存在"))
 		return
 	}
@@ -229,7 +230,7 @@ func (h *CollectionHandler) Delete(c *gin.Context) {
 		return
 	}
 
-	h.db.Exec(fmt.Sprintf("DROP TABLE IF EXISTS %s", collection.DbTableName))
+	h.db.Exec(generateDropTableSQL(collection.DbTableName, dialect.SQLiteDialect{}))
 	httpresp.NoContent(c)
 }
 
@@ -281,7 +282,6 @@ func enrichWithSystemFields(c *Collection) map[string]any {
 		{Name: "id", ColumnName: "id", FieldType: "integer", IsSystem: true},
 		{Name: "创建时间", ColumnName: "created_at", FieldType: "datetime", IsSystem: true},
 		{Name: "更新时间", ColumnName: "updated_at", FieldType: "datetime", IsSystem: true},
-		{Name: "删除标记", ColumnName: "_deleted_at", FieldType: "datetime", IsSystem: true},
 	}
 	return map[string]any{
 		"collection":    c,

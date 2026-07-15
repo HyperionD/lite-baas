@@ -5,25 +5,24 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"lite-baas/pkg/dialect"
 )
 
-// quoteName 用双引号包裹标识符，确保 SQLite 中特殊字符和 Unicode 列名安全。
-func quoteName(name string) string {
-	return fmt.Sprintf("\"%s\"", name)
-}
-
 // typeDefault 返回该字段类型的默认值表达式（用于 DDL 的 DEFAULT 子句）。
-func typeDefault(f Field) string {
+func typeDefault(f Field, d dialect.Dialect) string {
 	if f.DefaultValue != nil && *f.DefaultValue != "" {
 		return *f.DefaultValue
 	}
 	switch f.FieldType {
 	case "text":
 		return "''"
-	case "integer", "boolean", "time":
+	case "integer", "time":
 		return "0"
 	case "real":
 		return "0.0"
+	case "boolean":
+		return d.BooleanLiteral(false)
 	case "blob":
 		return "NULL"
 	default:
@@ -71,53 +70,65 @@ func typeDefaultValue(f Field) any {
 	}
 }
 
-// generateCreateTableSQL 根据字段定义生成 CREATE TABLE DDL 语句。
-// 所有用户字段均为 NOT NULL，带类型默认值。
-func generateCreateTableSQL(tableName string, fields []Field) string {
+// generateCreateTableSQL 根据字段定义生成方言化 CREATE TABLE DDL。
+func generateCreateTableSQL(tableName string, fields []Field, d dialect.Dialect) string {
 	var cols []string
-	cols = append(cols, "id INTEGER PRIMARY KEY AUTOINCREMENT")
+	cols = append(cols, d.AutoIncrementPK())
 
 	for _, f := range fields {
 		col := fmt.Sprintf("%s %s NOT NULL DEFAULT %s",
-			quoteName(f.ColumnName), f.SQLiteType(), typeDefault(f))
+			d.QuoteIdent(f.ColumnName), d.LogicalToNative(f.FieldType), typeDefault(f, d))
 		if f.Unique {
 			col += " UNIQUE"
 		}
 		cols = append(cols, col)
 	}
 
-	cols = append(cols, "created_at DATETIME DEFAULT (datetime('now'))")
-	cols = append(cols, "updated_at DATETIME DEFAULT (datetime('now'))")
-	cols = append(cols, "_deleted_at DATETIME DEFAULT NULL")
+	cols = append(cols, fmt.Sprintf("created_at %s DEFAULT %s", d.LogicalToNative("time"), d.NowExpr()))
+	cols = append(cols, fmt.Sprintf("updated_at %s DEFAULT %s", d.LogicalToNative("time"), d.NowExpr()))
 
-	return fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s (\n  %s\n)", tableName, strings.Join(cols, ",\n  "))
+	return fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s (\n  %s\n)", d.QuoteIdent(tableName), strings.Join(cols, ",\n  "))
 }
 
-// generateAddColumnSQL 生成 ALTER TABLE ADD COLUMN 语句。
-func generateAddColumnSQL(tableName string, f Field) string {
-	col := fmt.Sprintf("%s %s", quoteName(f.ColumnName), f.SQLiteType())
-
-	def := typeDefault(f)
+// generateAddColumnSQL 生成方言化 ALTER TABLE ADD COLUMN。
+func generateAddColumnSQL(tableName string, f Field, d dialect.Dialect) string {
+	col := fmt.Sprintf("%s %s", d.QuoteIdent(f.ColumnName), d.LogicalToNative(f.FieldType))
+	def := typeDefault(f, d)
 	if isLiteralDefault(def) {
 		col += " NOT NULL DEFAULT " + def
 	}
-
 	if f.Unique {
 		col += " UNIQUE"
 	}
-
-	return fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s", tableName, col)
+	return fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s", d.QuoteIdent(tableName), col)
 }
 
 // generateBackfillSQL 为非常量默认值字段生成 UPDATE 回填语句。
-func generateBackfillSQL(tableName string, f Field) string {
-	def := typeDefault(f)
+func generateBackfillSQL(tableName string, f Field, d dialect.Dialect) string {
+	def := typeDefault(f, d)
 	if isLiteralDefault(def) {
 		return ""
 	}
-	col := quoteName(f.ColumnName)
+	col := d.QuoteIdent(f.ColumnName)
 	return fmt.Sprintf("UPDATE %s SET %s = %s WHERE %s IS NULL",
-		tableName, col, stripDefaultParens(def), col)
+		d.QuoteIdent(tableName), col, stripDefaultParens(def), col)
+}
+
+// generateCreateIndexSQL 生成方言化 CREATE INDEX。
+func generateCreateIndexSQL(tableName, columnName string, d dialect.Dialect) string {
+	idxName := fmt.Sprintf("idx_%s_%s", tableName, columnName)
+	return fmt.Sprintf("CREATE INDEX IF NOT EXISTS %s ON %s(%s)",
+		d.QuoteIdent(idxName), d.QuoteIdent(tableName), d.QuoteIdent(columnName))
+}
+
+// generateDropColumnSQL 生成方言化 ALTER TABLE DROP COLUMN。
+func generateDropColumnSQL(tableName, columnName string, d dialect.Dialect) string {
+	return fmt.Sprintf("ALTER TABLE %s DROP COLUMN %s", d.QuoteIdent(tableName), d.QuoteIdent(columnName))
+}
+
+// generateDropTableSQL 生成方言化 DROP TABLE IF EXISTS。
+func generateDropTableSQL(tableName string, d dialect.Dialect) string {
+	return fmt.Sprintf("DROP TABLE IF EXISTS %s", d.QuoteIdent(tableName))
 }
 
 // stripDefaultParens 去除表达式默认值的外层括号。
@@ -129,7 +140,7 @@ func stripDefaultParens(def string) string {
 	return def
 }
 
-// isLiteralDefault 判断默认值是否为 SQLite 字面常量。
+// isLiteralDefault 判断默认值是否为 SQL 字面常量。
 func isLiteralDefault(def string) bool {
 	def = strings.TrimSpace(def)
 	if def == "" || strings.EqualFold(def, "NULL") {
@@ -142,12 +153,6 @@ func isLiteralDefault(def string) bool {
 		return true
 	}
 	return false
-}
-
-// generateCreateIndexSQL 生成 CREATE INDEX 语句。
-func generateCreateIndexSQL(tableName, columnName string) string {
-	idxName := fmt.Sprintf("idx_%s_%s", tableName, columnName)
-	return fmt.Sprintf("CREATE INDEX IF NOT EXISTS %s ON %s(%s)", idxName, tableName, columnName)
 }
 
 // sanitizeSlug 将字符串转为安全的标识符。
@@ -165,7 +170,7 @@ func sanitizeSlug(s string) string {
 // isReserved 检查字段名是否为系统保留字。
 func isReserved(colName string) bool {
 	reserved := map[string]bool{
-		"id": true, "created_at": true, "updated_at": true, "_deleted_at": true,
+		"id": true, "created_at": true, "updated_at": true,
 	}
 	return reserved[colName]
 }

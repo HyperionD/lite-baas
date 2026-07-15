@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"lite-baas/pkg/dialect"
 	appErr "lite-baas/pkg/errors"
 	"lite-baas/pkg/httpresp"
 
@@ -63,14 +64,14 @@ func (h *FieldHandler) Add(c *gin.Context) {
 	}
 
 	// 执行 ALTER TABLE ADD COLUMN
-	addSQL := generateAddColumnSQL(collection.DbTableName, *field)
+	addSQL := generateAddColumnSQL(collection.DbTableName, *field, dialect.SQLiteDialect{})
 	if _, err := h.db.Exec(addSQL); err != nil {
 		httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("添加列失败: %v", err)))
 		return
 	}
 
 	// 对表达式默认值字段（如 datetime），回填已有行的默认值
-	if backfillSQL := generateBackfillSQL(collection.DbTableName, *field); backfillSQL != "" {
+	if backfillSQL := generateBackfillSQL(collection.DbTableName, *field, dialect.SQLiteDialect{}); backfillSQL != "" {
 		if _, err := h.db.Exec(backfillSQL); err != nil {
 			httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("回填默认值失败: %v", err)))
 			return
@@ -78,7 +79,7 @@ func (h *FieldHandler) Add(c *gin.Context) {
 	}
 
 	if field.IsIndexed {
-		idxSQL := generateCreateIndexSQL(collection.DbTableName, field.ColumnName)
+		idxSQL := generateCreateIndexSQL(collection.DbTableName, field.ColumnName, dialect.SQLiteDialect{})
 		h.db.Exec(idxSQL)
 	}
 
@@ -182,7 +183,7 @@ func (h *FieldHandler) Delete(c *gin.Context) {
 		return
 	}
 
-	dropSQL := fmt.Sprintf("ALTER TABLE %s DROP COLUMN \"%s\"", collection.DbTableName, field.ColumnName)
+	dropSQL := generateDropColumnSQL(collection.DbTableName, field.ColumnName, dialect.SQLiteDialect{})
 	if _, err := h.db.Exec(dropSQL); err != nil {
 		httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("删除列失败: %v", err)))
 		return
