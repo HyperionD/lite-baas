@@ -1,13 +1,13 @@
 package router
 
 import (
-	"lite-baas/internal/repository"
+	"lite-baas/internal/rbac"
 
 	"github.com/gin-gonic/gin"
 )
 
 // registerManagementRoutes 注册管理 API 路由（均需认证）。
-func registerManagementRoutes(v1 *gin.RouterGroup, h *Handlers, userRepo *repository.UserRepo) {
+func registerManagementRoutes(v1 *gin.RouterGroup, h *Handlers, userRepo *rbac.UserRepo) {
 	// 集合管理（独立，不再嵌套在项目下）
 	collections := v1.Group("/collections")
 	{
@@ -79,5 +79,44 @@ func registerManagementRoutes(v1 *gin.RouterGroup, h *Handlers, userRepo *reposi
 		menus.GET("/:mid", h.Menu.Get)
 		menus.PUT("/:mid", h.Menu.Update)
 		menus.DELETE("/:mid", h.Menu.Delete)
+	}
+
+	// 流程定义管理
+	workflows := v1.Group("/workflows")
+	{
+		workflows.GET("", h.Workflow.ListDefs)
+		workflows.POST("", h.Workflow.CreateDef)
+		workflows.GET("/:wid", h.Workflow.GetDef)
+		workflows.PUT("/:wid", h.Workflow.UpdateDef)
+		workflows.DELETE("/:wid", h.Workflow.DeleteDef)
+		workflows.GET("/:wid/definition", h.Workflow.GetDefinition)
+		workflows.PUT("/:wid/definition", h.Workflow.SaveDefinition)
+		workflows.POST("/:wid/publish", h.Workflow.PublishDef)
+		// 启动实例
+		workflows.POST("/:wid/instances", h.Workflow.StartInstance)
+	}
+
+	// 流程实例（独立路由组，避免与 :wid 冲突）
+	workflowInstances := v1.Group("/workflow-instances")
+	{
+		workflowInstances.GET("", h.Workflow.ListInstances)
+		workflowInstances.GET("/:iid", h.Workflow.GetInstance)
+		workflowInstances.POST("/:iid/cancel", h.Workflow.CancelInstance)
+	}
+
+	// 流程任务
+	workflowTasks := v1.Group("/workflow-tasks")
+	{
+		workflowTasks.GET("", h.Workflow.MyTasks)
+		workflowTasks.GET("/:tid", h.Workflow.GetTask)
+		workflowTasks.POST("/:tid/approve", h.Workflow.ApproveTask)
+		workflowTasks.POST("/:tid/reject", h.Workflow.RejectTask)
+	}
+
+	// 授权管理
+	licenseRoutes := v1.Group("/license")
+	{
+		licenseRoutes.GET("/status", h.License.Status)
+		licenseRoutes.POST("/activate", h.License.Activate)
 	}
 }

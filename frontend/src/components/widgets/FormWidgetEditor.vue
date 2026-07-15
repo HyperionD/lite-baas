@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { listCollections } from '../../api'
 
-const props = defineProps<{ config: Record<string, any> }>()
+const props = defineProps<{ config: Record<string, any>; events?: any[] }>()
 const emit = defineEmits<{ 'update:config': [config: Record<string, any>] }>()
 
 const collections = ref<any[]>([])
@@ -11,9 +11,15 @@ const form = ref({
   dataSource: props.config.dataSource ?? '',
   labelWidth: props.config.labelWidth ?? 100,
   submitLabel: props.config.submitLabel ?? '提交',
+  submitEvent: props.config.submitEvent ?? 'form_submit_success',
   fields: [...(props.config.fields || [])] as string[],
 })
 
+
+const eventOptions = (props.events || []).map((e: any) => ({
+  value: e.name,
+  label: e.label ? `${e.label} (${e.name})` : e.name,
+}))
 const currentFields = ref<any[]>([])
 
 function emitUpdate() {
@@ -71,6 +77,13 @@ onMounted(loadCollections)
       <div class="editor-label">提交按钮文字</div>
       <el-input v-model="form.submitLabel" @input="emitUpdate" />
     </div>
+    <div class="editor-section">
+      <div class="editor-label">提交事件</div>
+      <el-select v-model="form.submitEvent" style="width:100%" size="small" clearable placeholder="选择已定义的事件..." @change="emitUpdate">
+        <el-option v-for="opt in eventOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+      </el-select>
+      <div v-if="eventOptions.length === 0" class="event-hint">暂无事件，请先在"事件"标签页中创建</div>
+    </div>
     <div v-if="currentFields.length > 0" class="editor-section">
       <div class="editor-label">表单字段</div>
       <div class="column-checkboxes">
@@ -89,4 +102,5 @@ onMounted(loadCollections)
 .editor-section { margin-bottom: 12px; }
 .editor-label { font-size: 12px; font-weight: 500; color: #595959; margin-bottom: 6px; }
 .column-checkboxes { display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow-y: auto; padding: 8px; background: #fff; border: 1px solid #e8e8e8; border-radius: 6px; }
+.event-hint { font-size: 11px; color: #b0b0b0; margin-top: 4px; }
 </style>

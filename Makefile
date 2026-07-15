@@ -2,10 +2,10 @@
 
 # 一键构建：前端 + 后端 → 单二进制文件
 build: frontend
-	@mkdir -p internal/frontend/dist
-	@rm -rf internal/frontend/dist/*
-	@cp -r frontend/dist/* internal/frontend/dist/
-	@echo "前端 dist 已复制到 internal/frontend/dist/"
+	@mkdir -p internal/baas/dist
+	@rm -rf internal/baas/dist/*
+	@cp -r frontend/dist/* internal/baas/dist/
+	@echo "前端 dist 已复制到 internal/baas/dist/"
 	go build -o bin/lite-baas ./cmd/server/
 	@echo "构建完成: bin/lite-baas (含前端)"
 
@@ -28,7 +28,7 @@ mod:
 
 # 清理
 clean:
-	rm -rf bin/ data/ internal/frontend/dist
+	rm -rf bin/ data/ internal/baas/dist
 
 # 前端开发服务器
 frontend-dev:

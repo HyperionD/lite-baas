@@ -106,8 +106,8 @@ onMounted(() => { fetchPage(); window.addEventListener('resize', recalcScale) })
 function registerCompRef(id: string, el: any) {
   if (el) eventBus.registerComponent(id, el)
 }
-function onCompTrigger(eventName: string) {
-  eventBus.emit(eventName)
+function onCompTrigger(eventName: string, payload?: any) {
+  eventBus.emit(eventName, payload)
 }
 
 onUnmounted(() => { resizeObserver?.disconnect(); window.removeEventListener('resize', recalcScale); document.title = 'lite-baas · 低代码 BaaS 平台' })
@@ -128,7 +128,7 @@ onUnmounted(() => { resizeObserver?.disconnect(); window.removeEventListener('re
       </div>
       <div v-else class="app-page-empty"><p>此页面暂无内容</p></div>
       <!-- Dialog 覆盖层（脱离画布流，position: fixed） -->
-      <DialogOverlay v-for="comp in dialogComponents" :key="comp.id" :config="comp.props" :component-id="comp.id" :children="getChildrenOf(comp.id)" :layout="layout" :ref="(el: any) => registerCompRef(comp.id, el)" />
+      <DialogOverlay v-for="comp in dialogComponents" :key="comp.id" :config="comp.props" :component-id="comp.id" :children="getChildrenOf(comp.id)" :layout="layout" :ref="(el: any) => registerCompRef(comp.id, el)" @trigger="onCompTrigger" />
     </template>
   </div>
 

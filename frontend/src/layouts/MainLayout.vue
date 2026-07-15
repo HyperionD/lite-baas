@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  DataBoard, FolderOpened, Fold, Expand, Setting, User, UserFilled, SwitchButton, ArrowDown, Document, ArrowRight, Menu, HomeFilled, Grid, Collection, Close,
+  DataBoard, FolderOpened, Fold, Expand, Setting, User, UserFilled, SwitchButton, ArrowDown, Document, ArrowRight, Menu, HomeFilled, Grid, Collection, Close, Share, Bell,
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
@@ -21,6 +21,9 @@ const sidebarWidth = computed(() => collapsed.value ? '64px' : '232px')
 const devMenuItems = [
   { path: '/collections', icon: Collection, title: '数据表管理' },
   { path: '/pages', icon: Document, title: '应用开发' },
+  { path: '/workflows', icon: Share, title: '流程管理' },
+  { path: '/workflow-instances', icon: Grid, title: '流程实例' },
+  { path: '/workflow-tasks', icon: Bell, title: '我的待办' },
   { path: '/menus', icon: Menu, title: '菜单管理' },
 ]
 
@@ -103,10 +106,14 @@ const pageTitleMap: Record<string, string> = {
   '/collections': '数据表管理',
   '/pages': '页面管理',
   '/menus': '菜单管理',
+  '/workflows': '流程管理',
+  '/workflow-tasks': '我的待办',
+  '/workflow-instances': '流程实例',
   '/users': '用户管理',
   '/roles': '角色管理',
   '/orgs': '组织管理',
 }
+
 const currentPageTitle = computed(() => {
   // 先检查动态菜单
   for (const menu of dynamicMenus.value) {

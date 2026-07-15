@@ -3,7 +3,7 @@ import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, Delete, View } from '@element-plus/icons-vue'
-import { getPage, getPageDraft, savePageDraft, publishPage } from '../api'
+import { getPage, getPageDraft, savePageDraft, publishPage, listWorkflows, listCollections } from '../api'
 import { getPaletteItems, componentRegistry } from '../components/registry'
 import ComponentRenderer from '../components/ComponentRenderer.vue'
 import { DEFAULT_LAYOUT, getLayout, colToPx, rowToPx, widthToPx, heightToPx, canvasPxW } from '../utils/canvas'
@@ -314,7 +314,7 @@ function goBack() { router.push('/pages') }
 // ====== 事件管理 ======
 const rightPanelTab = ref<'components' | 'props' | 'events'>('props')
 const editingEventIdx = ref<number | null>(null)
-const eventForm = ref({ name: '', label: '', actions: [] as { type: string; target: string }[] })
+const eventForm = ref({ name: '', label: '', actions: [] as { type: string; target: string; params: Record<string, any> }[] })
 
 /** 画布组件树（按 parentId 组织，子组件紧跟父组件并带 depth 用于缩进） */
 const componentTree = computed(() => {
@@ -338,6 +338,21 @@ function getComponentLabel(compId: string): string {
   if (!comp) return compId
   return (componentRegistry[comp.type]?.name || comp.type) + ' (' + compId + ')'
 }
+function getActionOptionsForTarget(_target: string) {
+  return [
+    { value: 'reload', label: '刷新' },
+    { value: 'refresh', label: '刷新数据' },
+    { value: 'toggle', label: '显示/隐藏' },
+    { value: 'setProp', label: '设置属性' },
+    { value: 'emit', label: '触发事件' },
+    { value: 'openDialog', label: '打开弹窗' },
+    { value: 'closeDialog', label: '关闭弹窗' },
+    { value: 'startWorkflow', label: '启动流程' },
+    { value: 'approveTask', label: '审批通过' },
+    { value: 'rejectTask', label: '审批驳回' },
+  ]
+}
+
 
 function startAddEvent() {
   editingEventIdx.value = -1
@@ -350,65 +365,16 @@ function startEditEvent(idx: number) {
   eventForm.value = {
     name: evt.name,
     label: evt.label || '',
-    actions: evt.actions?.map((a: any) => ({ type: a.type, target: a.target || '' })) || [],
+    actions: evt.actions?.map((a: any) => ({
+      type: a.type,
+      target: a.target || '',
+      params: a.params ? JSON.parse(JSON.stringify(a.params)) : {},
+    })) || [],
   }
 }
 
 function addAction() {
-  eventForm.value.actions.push({ type: 'reload', target: '' })
-}
-
-/** 根据目标组件类型返回可用的动作选项 */
-const actionTypeLabels: Record<string, string> = {
-  reload: 'reload - 刷新数据',
-  refresh: 'refresh - 刷新',
-  setProp: 'setProp - 设置属性',
-  toggle: 'toggle - 切换显隐',
-  openDialog: 'openDialog - 打开对话框',
-  closeDialog: 'closeDialog - 关闭对话框',
-  emit: 'emit - 触发事件',
-}
-
-/** 各组件类型支持的动作 */
-const componentActionMap: Record<string, string[]> = {
-  table: ['reload', 'refresh', 'setProp'],
-  form: ['reload', 'refresh', 'setProp'],
-  chart: ['reload', 'refresh', 'setProp'],
-  statistic: ['reload', 'refresh', 'setProp'],
-  button: ['setProp', 'toggle'],
-  dialog: ['openDialog', 'closeDialog', 'toggle', 'setProp'],
-}
-
-function getActionOptionsForTarget(targetId: string): { label: string; value: string }[] {
-  if (!targetId) {
-    // 未选目标时显示全部
-    return Object.entries(actionTypeLabels).map(([value, label]) => ({ value, label }))
-  }
-  const comp = dsl.value.components.find((c: any) => c.id === targetId)
-  if (!comp) return Object.entries(actionTypeLabels).map(([value, label]) => ({ value, label }))
-  const allowed = componentActionMap[comp.type]
-  if (!allowed) return Object.entries(actionTypeLabels).map(([value, label]) => ({ value, label }))
-  return allowed.map(value => ({ value, label: actionTypeLabels[value] }))
-}
-
-function removeAction(idx: number) {
-  eventForm.value.actions.splice(idx, 1)
-}
-
-function saveEvent() {
-  if (!eventForm.value.name.trim()) { ElMessage.warning('事件名不能为空'); return }
-  const evt = {
-    name: eventForm.value.name.trim(),
-    label: eventForm.value.label.trim(),
-    actions: eventForm.value.actions.filter(a => a.type),
-  }
-  if (editingEventIdx.value !== null && editingEventIdx.value >= 0) {
-    dsl.value.events[editingEventIdx.value] = evt
-  } else {
-    dsl.value.events.push(evt)
-  }
-  editingEventIdx.value = null
-  autoSave()
+  eventForm.value.actions.push({ type: 'reload', target: '', params: {} })
 }
 
 function cancelEditEvent() {
@@ -420,18 +386,123 @@ function deleteEvent(idx: number) {
   autoSave()
 }
 
+function removeAction(idx: number) {
+  eventForm.value.actions.splice(idx, 1)
+}
+
+function saveEvent() {
+  if (!eventForm.value.name.trim()) { ElMessage.warning('事件名不能为空'); return }
+  for (const a of eventForm.value.actions) {
+    if (a.type === 'startWorkflow' && !a.params?.workflowId) {
+      ElMessage.warning('启动流程动作未选择流程定义')
+      return
+    }
+  }
+  
+  const evt = {
+    name: eventForm.value.name.trim(),
+    label: eventForm.value.label.trim(),
+    actions: eventForm.value.actions.filter(a => a.type).map(a => ({
+      type: a.type,
+      ...(a.target ? { target: a.target } : {}),
+      ...(Object.keys(a.params || {}).length > 0 ? { params: a.params } : {}),
+    })),
+  }
+  if (editingEventIdx.value !== null && editingEventIdx.value >= 0) {
+    dsl.value.events[editingEventIdx.value] = evt
+  } else {
+    dsl.value.events.push(evt)
+  }
+  editingEventIdx.value = null
+  autoSave()
+}
+
+// ====== 流程相关 ======
+const publishedWorkflows = ref<any[]>([])
+async function loadPublishedWorkflows() {
+  try {
+    const resp = await listWorkflows()
+    publishedWorkflows.value = (resp.data || []).filter((wf: any) => wf.status === 'published')
+  } catch { publishedWorkflows.value = [] }
+}
+
+const collections = ref<any[]>([])
+async function loadCollections() {
+  try {
+    const resp = await listCollections()
+    collections.value = resp.data || []
+  } catch { collections.value = [] }
+}
+
+const availableBusinessFields = computed(() => {
+  const fieldNames = new Set<string>(['id'])
+  for (const comp of dsl.value.components) {
+    if (comp.props?.dataSource) {
+      const col = collections.value.find((c: any) => c.api_slug === comp.props.dataSource)
+      if (col?.fields) {
+        for (const f of col.fields) {
+          const name = f.column_name || f.name
+          if (name) fieldNames.add(name)
+        }
+      }
+    }
+  }
+  return Array.from(fieldNames)
+})
+
+function onActionTypeChange(action: any) {
+  if (['startWorkflow', 'approveTask', 'rejectTask'].includes(action.type)) {
+    action.target = ''
+    if (action.type === 'startWorkflow' && !action.params.businessKeyField) {
+      action.params.businessKeyField = 'id'
+    }
+  }
+}
+
+function isBusinessFieldChecked(action: any, field: string): boolean {
+  const fields = action.params?.businessDataFields
+  if (!fields || !Array.isArray(fields) || fields.length === 0) return true
+  return fields.includes(field)
+}
+
+function toggleBusinessField(action: any, field: string, checked: boolean) {
+  let fields = action.params.businessDataFields
+  if (!Array.isArray(fields)) {
+    fields = [...availableBusinessFields.value]
+  }
+  if (checked) {
+    if (!fields.includes(field)) fields.push(field)
+    if (fields.length === availableBusinessFields.value.length) {
+      action.params.businessDataFields = undefined
+      return
+    }
+    action.params.businessDataFields = fields
+  } else {
+    action.params.businessDataFields = fields.filter((f: string) => f !== field)
+  }
+}
+
 async function handlePreview() {
-  // 清除防抖定时器，立即保存当前草稿后再跳转预览
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
   saving.value = true
-  try { await savePageDraft(pageId, JSON.stringify(dsl.value)) } catch {}
+  try {
+    await savePageDraft(pageId, JSON.stringify(dsl.value))
+  } catch (e: any) {
+    saving.value = false
+    ElMessage.error('保存失败，无法预览：' + (e?.response?.data?.error?.message || e?.message || '未知错误'))
+    return
+  }
   saving.value = false
   router.push(`/app/${page.value?.slug}/preview`)
 }
 
 const statusLabels: Record<string, string> = { draft: '草稿', published: '已发布' }
 
-onMounted(fetchData)
+onMounted(async () => {
+  await fetchData()
+  await loadPublishedWorkflows()
+  await loadCollections()
+})
 onBeforeUnmount(() => {
   // 离开前立即保存，不做防抖
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
@@ -510,10 +581,8 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </div>
-      </main>
-
+        </main>
       <aside class="panel-right">
-        <!-- 标签页切换 -->
         <div class="panel-tabs">
           <div class="panel-tab" :class="{ active: rightPanelTab === 'components' }" @click="rightPanelTab = 'components'">组件</div>
           <div class="panel-tab" :class="{ active: rightPanelTab === 'props' }" @click="rightPanelTab = 'props'">属性</div>
@@ -590,30 +659,67 @@ onBeforeUnmount(() => {
             <div v-for="(action, ai) in eventForm.actions" :key="ai" class="action-row">
               <div class="editor-section" style="flex:1">
                 <div class="editor-label">动作 {{ ai + 1 }}</div>
-                <el-select v-model="action.type" style="width:100%" size="small">
+                <el-select v-model="action.type" style="width:100%" size="small" @change="onActionTypeChange(action)">
                   <el-option v-for="opt in getActionOptionsForTarget(action.target)" :key="opt.value" :label="opt.label" :value="opt.value" />
                 </el-select>
               </div>
               <div class="editor-section" style="flex:1">
                 <div class="editor-label">目标组件</div>
-                <el-select v-model="action.target" style="width:100%" size="small" clearable placeholder="选择组件">
+                <el-select v-model="action.target" style="width:100%" size="small" clearable placeholder="选择组件" v-if="!['startWorkflow', 'approveTask', 'rejectTask'].includes(action.type)">
                   <el-option v-for="opt in getAvailableComponentOptions()" :key="opt.value" :label="opt.label" :value="opt.value" />
                 </el-select>
-              </div>
               <el-button size="small" type="danger" circle :icon="Delete" style="margin-top:20px;flex-shrink:0" @click="removeAction(ai)" />
             </div>
-            <el-button size="small" style="width:100%;margin-top:8px" @click="addAction">+ 添加动作</el-button>
-            <div class="event-editor-footer">
-              <el-button size="small" @click="cancelEditEvent">取消</el-button>
-              <el-button size="small" type="primary" @click="saveEvent">保存事件</el-button>
+            <!-- 流程动作参数 -->
+            <div v-if="action.type === 'startWorkflow'" class="action-params">
+              <div class="editor-section">
+                <div class="editor-label">流程定义</div>
+                <el-select v-model="action.params.workflowId" size="small" style="width:100%" placeholder="选择已发布的流程">
+                  <el-option v-for="wf in publishedWorkflows" :key="wf.id" :label="wf.name" :value="wf.id" />
+                </el-select>
+              </div>
+              <div class="editor-section">
+                <div class="editor-label">业务键字段（可选）</div>
+                <el-input v-model="action.params.businessKeyField" size="small" placeholder="默认 id" />
+                <div class="editor-hint">填入 payload 中的字段名，其值将作为流程实例的「记录 ID」显示。表单提交场景默认填 id。</div>
+              </div>
+              <div class="editor-section">
+                <div class="editor-label">业务数据字段</div>
+                <div v-if="availableBusinessFields.length > 0" class="field-checkboxes">
+                  <el-checkbox v-for="f in availableBusinessFields" :key="f"
+                    :model-value="isBusinessFieldChecked(action, f)"
+                    size="small"
+                    @change="(val: boolean) => toggleBusinessField(action, f, val)">
+                    {{ f }}
+                  </el-checkbox>
+                </div>
+                <div v-else class="editor-hint">请先在页面中添加绑定数据集合的表单组件</div>
+              </div>
+            </div>
+            <div v-if="action.type === 'approveTask' || action.type === 'rejectTask'" class="action-params">
+              <div class="editor-section">
+                <div class="editor-label">任务 ID 字段</div>
+                <el-input v-model="action.params.taskIdField" size="small" placeholder="默认 taskId" />
+              </div>
+              <div class="editor-section">
+                <div class="editor-label">意见字段</div>
+                <el-input v-model="action.params.commentField" size="small" placeholder="默认 comment" />
+              </div>
             </div>
           </div>
-
-          <div v-if="dsl.events?.length === 0 && editingEventIdx === null" class="no-selection">
-            <p>暂无事件，点击上方按钮新增</p>
+          <el-button size="small" style="width:100%;margin-top:8px" @click="addAction">+ 添加动作</el-button>
+          <div class="event-editor-footer">
+            <el-button size="small" @click="cancelEditEvent">取消</el-button>
+            <el-button size="small" type="primary" @click="saveEvent">保存事件</el-button>
           </div>
-        </template>
-        <!-- 组件管理 -->
+        </div>
+
+        <div v-if="dsl.events?.length === 0 && editingEventIdx === null" class="no-selection">
+          <p>暂无事件，点击上方按钮新增</p>
+        </div>
+      </template>
+
+      <!-- 组件管理 -->
         <template v-if="rightPanelTab === 'components'">
           <div class="panel-title">组件管理</div>
           <div v-if="componentTree.length === 0" class="no-selection">
@@ -717,6 +823,8 @@ onBeforeUnmount(() => {
 .event-card-actions-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .event-action-tag { display: flex; align-items: center; gap: 4px; font-size: 11px; }
 .action-target { color: #8c8c8c; font-size: 11px; }
+.editor-hint { font-size: 11px; color: #b0b0b0; margin-top: 4px; }
+.field-checkboxes { display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow-y: auto; padding: 8px; background: #fff; border: 1px solid #e8e8e8; border-radius: 6px; }
 
 .event-editor { background: #fff; border: 1px solid #e8e8e8; border-radius: 6px; padding: 12px; }
 .event-editor-title { font-size: 13px; font-weight: 600; color: #262626; margin-bottom: 12px; }

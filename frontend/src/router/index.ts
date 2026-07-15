@@ -13,6 +13,11 @@ const router = createRouter({
     { path: '/pages', name: 'page-list', component: () => import('../pages/PageList.vue'), meta: { requiresAuth: true } },
     { path: '/pages/:pageId/builder', name: 'page-builder', component: () => import('../pages/PageBuilder.vue'), meta: { requiresAuth: true } },
     { path: '/app/:page_slug', name: 'app-page', component: () => import('../pages/AppPage.vue'), meta: { requiresAuth: true } },
+    { path: '/workflows', name: 'workflow-list', component: () => import('../pages/WorkflowList.vue'), meta: { requiresAuth: true } },
+    { path: '/workflows/:id/designer', name: 'workflow-designer', component: () => import('../pages/WorkflowDesigner.vue'), meta: { requiresAuth: true } },
+    { path: '/workflow-tasks', name: 'workflow-tasks', component: () => import('../pages/WorkflowTasks.vue'), meta: { requiresAuth: true } },
+    { path: '/workflow-instances', name: 'workflow-instances', component: () => import('../pages/WorkflowInstances.vue'), meta: { requiresAuth: true } },
+    { path: '/workflow-instances/:id', name: 'workflow-instance-detail', component: () => import('../pages/WorkflowInstanceDetail.vue'), meta: { requiresAuth: true } },
     { path: '/app/:page_slug/preview', name: 'app-page-preview', component: () => import('../pages/AppPagePreview.vue'), meta: { requiresAuth: true } },
     // 兜底路由：自定义菜单路径未匹配时仍在布局内显示
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../pages/NotFoundPage.vue'), meta: { requiresAuth: true } },

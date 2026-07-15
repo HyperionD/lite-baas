@@ -46,3 +46,10 @@ logs/
 tmp/
 temp/
 *.tmp
+
+# ==================== 多数据源开发临时 ====================
+internal/baas/dist/
+server
+.omp/
+/node_modules/
+/package-lock.json

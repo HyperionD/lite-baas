@@ -11,7 +11,8 @@ import DialogWidget from './widgets/DialogWidget.vue'
 import DialogWidgetEditor from './widgets/DialogWidgetEditor.vue'
 import ButtonWidget from './widgets/ButtonWidget.vue'
 import ButtonWidgetEditor from './widgets/ButtonWidgetEditor.vue'
-
+import WorkflowApproveWidget from './widgets/WorkflowApproveWidget.vue'
+import WorkflowApproveWidgetEditor from './widgets/WorkflowApproveWidgetEditor.vue'
 export interface ComponentDefinition {
   type: string
   name: string
@@ -58,6 +59,7 @@ export const componentRegistry: Record<string, ComponentDefinition> = {
       dataSource: '',
       labelWidth: 100,
       submitLabel: '提交',
+      submitEvent: 'form_submit_success',
       fields: [],
     },
     defaultGrid: { w: 8, h: 10 },
@@ -138,6 +140,16 @@ export const componentRegistry: Record<string, ComponentDefinition> = {
     isContainer: true,
     slots: ['body', 'footer'],
     defaultSlot: 'body',
+  },
+  'workflow-approve': {
+    type: 'workflow-approve',
+    name: '流程审批',
+    icon: 'Checked',
+    description: '展示当前用户待办任务，支持审批和驳回操作',
+    defaultProps: { title: '待办任务' },
+    defaultGrid: { w: 12, h: 10 },
+    widget: markRaw(WorkflowApproveWidget),
+    editor: markRaw(WorkflowApproveWidgetEditor),
   },
 }
 

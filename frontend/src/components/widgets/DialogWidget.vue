@@ -12,7 +12,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  trigger: [eventName: string]
+  trigger: [eventName: string, payload?: any]
 }>()
 
 const visible = ref(false)
@@ -118,7 +118,7 @@ const bodyHeight = computed(() => {
           <ComponentRenderer
             :component-type="child.type"
             :config="child.props"
-            @trigger="(name: string) => emit('trigger', name)"
+            @trigger="(name: string, payload?: any) => emit('trigger', name, payload)"
           />
         </div>
       </template>
@@ -133,7 +133,7 @@ const bodyHeight = computed(() => {
             :key="child.id"
             :component-type="child.type"
             :config="child.props"
-            @trigger="(name: string) => emit('trigger', name)"
+            @trigger="(name: string, payload?: any) => emit('trigger', name, payload)"
           />
         </div>
       </template>

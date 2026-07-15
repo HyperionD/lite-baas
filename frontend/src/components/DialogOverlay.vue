@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, ref } from 'vue'
+import { ref } from 'vue'
 import { type LayoutConfig } from '../utils/canvas'
 import DialogWidget from './widgets/DialogWidget.vue'
 
@@ -10,12 +10,15 @@ const props = defineProps<{
   layout?: LayoutConfig
 }>()
 
-const eventBus = inject('eventBus') as any
 const widgetRef = ref<any>(null)
 
-function handleTrigger(eventName: string) {
-  if (eventBus && eventName) {
-    eventBus.emit(eventName)
+const emit = defineEmits<{
+  trigger: [eventName: string, payload?: any]
+}>()
+
+function handleTrigger(eventName: string, payload?: any) {
+  if (eventName) {
+    emit('trigger', eventName, payload)
   }
 }
 

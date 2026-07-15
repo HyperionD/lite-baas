@@ -1,0 +1,25 @@
+{
+  "name": "lite-baas",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HyperionD/lite-baas.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/HyperionD/lite-baas/issues"
+  },
+  "homepage": "https://github.com/HyperionD/lite-baas#readme",
+  "devDependencies": {
+    "@vue/language-server": "^3.3.7",
+    "typescript-language-server": "^5.3.0"
+  }
+}

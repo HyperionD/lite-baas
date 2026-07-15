@@ -5,35 +5,36 @@ import (
 	"net/http"
 	"strings"
 
-	"lite-baas/internal/config"
-	"lite-baas/internal/frontend"
-	"lite-baas/internal/handler"
-	"lite-baas/internal/middleware"
-	"lite-baas/internal/repository"
+	"lite-baas/internal/appdev"
+	"lite-baas/internal/baas"
+	"lite-baas/internal/rbac"
+	"lite-baas/internal/workflow"
 
 	"github.com/gin-gonic/gin"
 )
 
 // Handlers 聚合所有 HTTP 处理器。
 type Handlers struct {
-	Collection *handler.CollectionHandler
-	Field      *handler.FieldHandler
-	Data       *handler.DataHandler
-	Auth       *handler.AuthHandler
-	User       *handler.UserHandler
-	Role       *handler.RoleHandler
-	Org        *handler.OrgHandler
-	Page       *handler.PageHandler
-	Menu       *handler.MenuHandler
+	Collection *baas.CollectionHandler
+	Field      *baas.FieldHandler
+	Data       *baas.DataHandler
+	Auth       *rbac.AuthHandler
+	User       *rbac.UserHandler
+	Role       *rbac.RoleHandler
+	Org        *rbac.OrgHandler
+	Page       *appdev.PageHandler
+	Menu       *appdev.MenuHandler
+	Workflow   *workflow.WorkflowHandler
+	License    *baas.LicenseHandler
 }
 
 // Setup 创建 Gin 引擎，注册中间件和路由。
-func Setup(h *Handlers, cfg *config.Config, userRepo *repository.UserRepo) *gin.Engine {
+func Setup(h *Handlers, cfg *baas.Config, userRepo *rbac.UserRepo) *gin.Engine {
 	r := gin.New()
 
 	r.Use(gin.Recovery())
-	r.Use(middleware.Logger())
-	r.Use(middleware.CORS())
+	r.Use(baas.Logger())
+	r.Use(baas.CORS())
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{"status": "ok"})
@@ -48,7 +49,7 @@ func Setup(h *Handlers, cfg *config.Config, userRepo *repository.UserRepo) *gin.
 		}
 
 		authed := v1.Group("")
-		authed.Use(middleware.AuthMiddleware(userRepo, cfg))
+		authed.Use(rbac.AuthMiddleware(userRepo, cfg))
 		{
 			authed.GET("/auth/me", h.Auth.Me)
 			authed.POST("/auth/refresh", h.Auth.RefreshToken)
@@ -57,14 +58,14 @@ func Setup(h *Handlers, cfg *config.Config, userRepo *repository.UserRepo) *gin.
 		}
 
 		appAPI := v1.Group("/app")
-		appAPI.Use(middleware.AuthMiddleware(userRepo, cfg))
+		appAPI.Use(rbac.AuthMiddleware(userRepo, cfg))
 		{
 			appAPI.GET("/pages/:page_slug", h.Page.GetForRender)
 			appAPI.GET("/pages/:page_slug/preview", h.Page.Preview)
 		}
 
 		data := v1.Group("/data/:collection_slug")
-		data.Use(middleware.AuthMiddleware(userRepo, cfg))
+		data.Use(rbac.AuthMiddleware(userRepo, cfg))
 		{
 			data.GET("", h.Data.List)
 			data.POST("", h.Data.Create)
@@ -79,22 +80,22 @@ func Setup(h *Handlers, cfg *config.Config, userRepo *repository.UserRepo) *gin.
 }
 
 func serveFrontend(r *gin.Engine) {
-	h := frontend.Handler()
+	h := baas.Handler()
 	if h == nil {
 		return
 	}
-	indexHTML, err := fs.ReadFile(frontend.DistFS(), "dist/index.html")
+	indexHTML, err := fs.ReadFile(baas.DistFS(), "dist/index.html")
 	if err != nil {
 		indexHTML = nil
 	}
 	r.GET("/", func(c *gin.Context) {
 		c.Data(http.StatusOK, "text/html; charset=utf-8", indexHTML)
 	})
-	r.StaticFS("/assets", http.FS(frontend.AssetsFS()))
+	r.StaticFS("/assets", http.FS(baas.AssetsFS()))
 	for _, path := range []string{"/favicon.svg", "/favicon.ico", "/icons.svg"} {
 		p := path
 		r.GET(p, func(c *gin.Context) {
-			c.FileFromFS(strings.TrimPrefix(p, "/"), http.FS(frontend.DistFS()))
+			c.FileFromFS(strings.TrimPrefix(p, "/"), http.FS(baas.DistFS()))
 		})
 	}
 	r.NoRoute(func(c *gin.Context) {

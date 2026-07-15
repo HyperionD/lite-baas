@@ -9,7 +9,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  trigger: [eventName: string]
+  trigger: [eventName: string, payload?: any]
 }>()
 
 const widgetRef = ref<any>(null)
@@ -19,8 +19,8 @@ const widgetComponent = computed(() => {
   return def?.widget || null
 })
 
-function onWidgetTrigger(eventName: string) {
-  emit('trigger', eventName)
+function onWidgetTrigger(eventName: string, payload?: any) {
+  emit('trigger', eventName, payload)
 }
 
 // 将内部 widget 的 expose 方法代理出去，供 EventBus 调用

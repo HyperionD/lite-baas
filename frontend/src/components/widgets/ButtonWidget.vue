@@ -4,7 +4,7 @@ import { computed } from 'vue'
 const props = defineProps<{ config: Record<string, any>; preview?: boolean }>()
 const emit = defineEmits<{
   click: []
-  trigger: [eventName: string]
+  trigger: [eventName: string, payload?: any]
 }>()
 
 const label = computed(() => props.config.label ?? '按钮')
@@ -18,9 +18,8 @@ function handleClick() {
   emit('click')
   const action = props.config.action
   if (action?.event) {
-    emit('trigger', action.event)
+    emit('trigger', action.event, props.config.actionPayload || null)
   } else if (action?.type === 'reload' || action?.type === 'refresh') {
-    // 向后兼容：action.type = "reload" 时触发内置事件
     emit('trigger', '_component_reload')
   }
 }

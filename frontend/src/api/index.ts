@@ -242,3 +242,66 @@ export function getAppPage(pageSlug: string) {
 export function getAppPagePreview(pageSlug: string) {
   return api.get(`/app/pages/${pageSlug}/preview`).then(r => r.data)
 }
+
+// ==================== 流程定义 ====================
+export function listWorkflows(params?: Record<string, any>) {
+  return api.get('/workflows', { params }).then(r => r.data)
+}
+export function createWorkflow(data: { name: string; slug: string; description?: string }) {
+  return api.post('/workflows', data).then(r => r.data)
+}
+export function getWorkflow(id: number) {
+  return api.get(`/workflows/${id}`).then(r => r.data)
+}
+export function updateWorkflow(id: number, data: Record<string, any>) {
+  return api.put(`/workflows/${id}`, data).then(r => r.data)
+}
+export function deleteWorkflow(id: number) {
+  return api.delete(`/workflows/${id}`)
+}
+export function getWorkflowDefinition(id: number) {
+  return api.get(`/workflows/${id}/definition`).then(r => r.data)
+}
+export function saveWorkflowDefinition(id: number, definition: string) {
+  return api.put(`/workflows/${id}/definition`, { definition }).then(r => r.data)
+}
+export function publishWorkflow(id: number) {
+  return api.post(`/workflows/${id}/publish`).then(r => r.data)
+}
+
+
+// ==================== 流程实例 ====================
+export function startWorkflowInstance(workflowId: number, data: { business_key?: string; business_data?: Record<string, any> }) {
+  return api.post(`/workflows/${workflowId}/instances`, data).then(r => r.data)
+}
+export function listWorkflowInstances(params?: Record<string, any>) {
+  return api.get('/workflow-instances', { params }).then(r => r.data)
+}
+export function getWorkflowInstance(id: number) {
+  return api.get(`/workflow-instances/${id}`).then(r => r.data)
+}
+export function cancelWorkflowInstance(id: number) {
+  return api.post(`/workflow-instances/${id}/cancel`).then(r => r.data)
+}
+
+// ==================== 流程任务 ====================
+export function listMyTasks(params?: Record<string, any>) {
+  return api.get('/workflow-tasks', { params }).then(r => r.data)
+}
+export function getTask(id: number) {
+  return api.get(`/workflow-tasks/${id}`).then(r => r.data)
+}
+export function approveTask(id: number, data: { comment?: string; form_data?: Record<string, any> }) {
+  return api.post(`/workflow-tasks/${id}/approve`, data).then(r => r.data)
+}
+export function rejectTask(id: number, data: { comment?: string; form_data?: Record<string, any> }) {
+  return api.post(`/workflow-tasks/${id}/reject`, data).then(r => r.data)
+}
+
+// ==================== 授权管理 ====================
+export function getLicenseStatus() {
+  return api.get('/license/status').then(r => r.data)
+}
+export function activateLicense(key: string) {
+  return api.post('/license/activate', { key }).then(r => r.data)
+}
