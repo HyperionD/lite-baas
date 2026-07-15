@@ -295,6 +295,9 @@ func (h *CollectionHandler) Delete(c *gin.Context) {
 
 // validateFields 校验字段定义。
 func validateFields(fields []CreateFieldReq) error {
+	if len(fields) == 0 {
+		return appErr.BadRequest("至少需要一个字段")
+	}
 	names := make(map[string]bool)
 	for _, f := range fields {
 		if names[f.Name] {

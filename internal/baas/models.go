@@ -31,7 +31,7 @@ type CreateCollectionReq struct {
 	DatasourceID *uint            `json:"datasource_id"`
 	Mode         string           `json:"mode"`         // create(默认) | import
 	SourceTable  string           `json:"source_table"` // import 模式必填
-	Fields       []CreateFieldReq `json:"fields" binding:"required,min=1,dive"`
+	Fields       []CreateFieldReq `json:"fields"`
 }
 
 // UpdateCollectionReq 更新数据表的请求体。
