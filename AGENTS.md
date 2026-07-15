@@ -1,5 +1,11 @@
 # AGENTS.md
 
+# 技术规范
+## 编码与架构原则
+- 分析问题、架构、模块组合时，遵循「第一性原理」
+- 编码时，遵循 DRY、KISS、SOLID、YAGNI 原则
+- 单个类/函数/文件超过 500 行，识别、分解、分离
+
 ## Project: lite-baas
 
 A low-code BaaS platform for building internal data-management tools — define data collections via UI, generate CRUD APIs automatically, compose app pages with a drag-and-drop DSL builder. Ships as a single Go binary with embedded Vue 3 frontend.
