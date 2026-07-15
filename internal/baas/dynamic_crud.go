@@ -14,24 +14,47 @@ import (
 	sq "github.com/Masterminds/squirrel"
 )
 
-// DynamicCRUD 对任意用户数据表执行 CRUD 操作。
+// DynamicCRUD 对任意用户数据表执行方言化 CRUD 操作（统一硬删除）。
 type DynamicCRUD struct {
-	db     *sql.DB
-	fields []Field // 该集合的字段定义
+	db      *sql.DB
+	fields  []Field
+	dialect dialect.Dialect
 }
 
 // NewDynamicCRUD 创建 DynamicCRUD 实例。
-func NewDynamicCRUD(db *sql.DB, fields []Field) *DynamicCRUD {
-	return &DynamicCRUD{db: db, fields: fields}
+func NewDynamicCRUD(db *sql.DB, fields []Field, d dialect.Dialect) *DynamicCRUD {
+	return &DynamicCRUD{db: db, fields: fields, dialect: d}
 }
 
-// List 分页查询数据列表，支持过滤和排序。
-func (d *DynamicCRUD) List(tableName string, fp *filter.Params) ([]map[string]any, int64, error) {
-	baseWhere := sq.Expr("\"_deleted_at\" IS NULL")
-	clauses, args := fp.BuildWhere(dialect.SQLiteDialect{})
+func (d *DynamicCRUD) phFormat() sq.PlaceholderFormat {
+	if d.dialect.PlaceholderStyle() == dialect.Dollar {
+		return sq.Dollar
+	}
+	return sq.Question
+}
 
-	// COUNT 查询
-	countBuilder := sq.Select("COUNT(*)").From(tableName).Where(baseWhere)
+func (d *DynamicCRUD) sel() sq.SelectBuilder {
+	return sq.Select("*").PlaceholderFormat(d.phFormat())
+}
+
+func (d *DynamicCRUD) ins() sq.InsertBuilder {
+	return sq.Insert("").PlaceholderFormat(d.phFormat())
+}
+
+func (d *DynamicCRUD) upd() sq.UpdateBuilder {
+	return sq.Update("").PlaceholderFormat(d.phFormat())
+}
+
+func (d *DynamicCRUD) del() sq.DeleteBuilder {
+	return sq.Delete("").PlaceholderFormat(d.phFormat())
+}
+
+// List 分页查询数据，支持过滤和排序。统一硬删除，不加 _deleted_at 条件。
+func (d *DynamicCRUD) List(tableName string, fp *filter.Params) ([]map[string]any, int64, error) {
+	clauses, args := fp.BuildWhere(d.dialect)
+
+	// COUNT
+	countBuilder := sq.Select("COUNT(*)").From(d.dialect.QuoteIdent(tableName)).PlaceholderFormat(d.phFormat())
 	countBuilder = applySquirrelWhere(countBuilder, clauses, args)
 	countSQL, countArgs, _ := countBuilder.ToSql()
 	var total int64
@@ -39,41 +62,33 @@ func (d *DynamicCRUD) List(tableName string, fp *filter.Params) ([]map[string]an
 		return nil, 0, appErr.Internal(fmt.Sprintf("查询数据总数失败: %v", err))
 	}
 
-	// 数据查询
-	qb := sq.Select("*").From(tableName).Where(baseWhere)
+	// Data
+	qb := d.sel().From(d.dialect.QuoteIdent(tableName))
 	qb = applySquirrelWhere(qb, clauses, args)
-	qb = qb.OrderBy(fp.SortClause(dialect.SQLiteDialect{}))
-
-	// 分页
+	qb = qb.OrderBy(fp.SortClause(d.dialect))
 	offset := uint64((fp.Page - 1) * fp.PageSize)
 	qb = qb.Limit(uint64(fp.PageSize)).Offset(offset)
-
 	sqlStr, sqlArgs, _ := qb.ToSql()
 	rows, err := d.db.Query(sqlStr, sqlArgs...)
 	if err != nil {
 		return nil, 0, appErr.Internal(fmt.Sprintf("查询数据失败: %v", err))
 	}
-
 	results, err := dbutil.ScanMaps(rows)
 	if err != nil {
 		return nil, 0, appErr.Internal(fmt.Sprintf("读取数据失败: %v", err))
 	}
-
 	return results, total, nil
 }
 
-// Get 根据 ID 获取单条记录。
+// Get 根据 ID 获取单条记录。无 _deleted_at 条件（硬删除）。
 func (d *DynamicCRUD) Get(tableName string, id any) (map[string]any, error) {
-	sqlStr, args, _ := sq.Select("*").From(tableName).
-		Where("\"id\" = ?", id).
-		Where("\"_deleted_at\" IS NULL").ToSql()
-
+	qb := d.sel().From(d.dialect.QuoteIdent(tableName)).
+		Where(d.dialect.QuoteIdent("id")+" = ?", id)
+	sqlStr, args, _ := qb.ToSql()
 	rows, err := d.db.Query(sqlStr, args...)
 	if err != nil {
 		return nil, appErr.Internal("查询记录失败")
 	}
-	defer rows.Close()
-
 	results, err := dbutil.ScanMaps(rows)
 	if err != nil {
 		return nil, appErr.Internal("查询记录失败")
@@ -84,74 +99,77 @@ func (d *DynamicCRUD) Get(tableName string, id any) (map[string]any, error) {
 	return results[0], nil
 }
 
-// Create 创建一条记录。验证必填字段，进行类型转换。
-// 创建后立即回查数据库以获取完整的记录（含 id 和时间戳）。
+// Create 创建记录。PG 走 RETURNING id，其余走 LastInsertId + Get。
 func (d *DynamicCRUD) Create(tableName string, data map[string]any) (map[string]any, error) {
 	validated, err := d.validateInput(data, true)
 	if err != nil {
 		return nil, err
 	}
-
-	sqlStr, args, err := sq.Insert(tableName).SetMap(validated).ToSql()
+	if d.dialect.Driver() == "postgres" {
+		return d.createReturning(tableName, validated)
+	}
+	sqlStr, args, err := d.ins().Into(d.dialect.QuoteIdent(tableName)).SetMap(validated).ToSql()
 	if err != nil {
 		return nil, appErr.Internal(fmt.Sprintf("构建插入语句失败: %v", err))
 	}
-
 	result, err := d.db.Exec(sqlStr, args...)
 	if err != nil {
 		return nil, appErr.Internal(fmt.Sprintf("创建记录失败: %v", err))
 	}
-
 	lastID, _ := result.LastInsertId()
 	return d.Get(tableName, lastID)
 }
 
-// Update 部分更新一条记录。
+func (d *DynamicCRUD) createReturning(tableName string, validated map[string]any) (map[string]any, error) {
+	sqlStr, args, err := d.ins().Into(d.dialect.QuoteIdent(tableName)).SetMap(validated).
+		Suffix("RETURNING " + d.dialect.QuoteIdent("id")).ToSql()
+	if err != nil {
+		return nil, appErr.Internal(fmt.Sprintf("构建插入语句失败: %v", err))
+	}
+	var id int64
+	if err := d.db.QueryRow(sqlStr, args...).Scan(&id); err != nil {
+		return nil, appErr.Internal(fmt.Sprintf("创建记录失败: %v", err))
+	}
+	return d.Get(tableName, id)
+}
+
+// Update 部分更新。先确认存在，再执行部分更新。
 func (d *DynamicCRUD) Update(tableName string, id any, data map[string]any) (map[string]any, error) {
-	// 先确认记录存在
 	if _, err := d.Get(tableName, id); err != nil {
 		return nil, err
 	}
-
 	validated, err := d.validateInput(data, false)
 	if err != nil {
 		return nil, err
 	}
-
 	if len(validated) == 0 {
 		return d.Get(tableName, id)
 	}
-
-	sqlStr, args, err := sq.Update(tableName).SetMap(validated).
-		Where("\"id\" = ?", id).ToSql()
+	sqlStr, args, err := d.upd().Table(d.dialect.QuoteIdent(tableName)).SetMap(validated).
+		Where(d.dialect.QuoteIdent("id")+" = ?", id).ToSql()
 	if err != nil {
 		return nil, appErr.Internal(fmt.Sprintf("构建更新语句失败: %v", err))
 	}
-
 	if _, err := d.db.Exec(sqlStr, args...); err != nil {
 		return nil, appErr.Internal(fmt.Sprintf("更新记录失败: %v", err))
 	}
-
 	return d.Get(tableName, id)
 }
 
-// Delete 软删除一条记录（设置 _deleted_at）。
+// Delete 硬删除。先确认存在，执行 DELETE FROM。
 func (d *DynamicCRUD) Delete(tableName string, id any) error {
 	if _, err := d.Get(tableName, id); err != nil {
 		return err
 	}
-
-	sqlStr, args, _ := sq.Update(tableName).
-		Set("_deleted_at", sq.Expr("datetime('now')")).
-		Where("\"id\" = ?", id).ToSql()
-
+	sqlStr, args, _ := d.del().From(d.dialect.QuoteIdent(tableName)).
+		Where(d.dialect.QuoteIdent("id")+" = ?", id).ToSql()
 	if _, err := d.db.Exec(sqlStr, args...); err != nil {
 		return appErr.Internal(fmt.Sprintf("删除记录失败: %v", err))
 	}
 	return nil
 }
 
-// GetFieldWhitelist 返回字段名的白名单（用于过滤器白名单校验）。
+// GetFieldWhitelist 返回字段名白名单。
 func (d *DynamicCRUD) GetFieldWhitelist() filter.FieldWhitelist {
 	wl := make(filter.FieldWhitelist)
 	for _, f := range d.fields {
@@ -169,14 +187,12 @@ func (d *DynamicCRUD) validateInput(data map[string]any, isCreate bool) (map[str
 	for i := range d.fields {
 		fieldMap[d.fields[i].ColumnName] = &d.fields[i]
 	}
-
 	result := make(map[string]any)
 	for key, val := range data {
 		f, ok := fieldMap[key]
 		if !ok {
 			continue
 		}
-
 		coerced, err := coerceType(f, val)
 		if err != nil {
 			return nil, appErr.ValidationError(
@@ -191,7 +207,6 @@ func (d *DynamicCRUD) validateInput(data map[string]any, isCreate bool) (map[str
 		}
 		result[f.ColumnName] = coerced
 	}
-
 	if isCreate {
 		for _, f := range d.fields {
 			if _, exists := result[f.ColumnName]; exists {
@@ -200,11 +215,10 @@ func (d *DynamicCRUD) validateInput(data map[string]any, isCreate bool) (map[str
 			result[f.ColumnName] = typeDefaultValue(f)
 		}
 	}
-
 	return result, nil
 }
 
-// isZeroValue 判断类型的零值，创建模式下前端未填数据时用于跳过。
+// isZeroValue 判断零值。
 func isZeroValue(fieldType string, val any) bool {
 	switch fieldType {
 	case "text":
@@ -223,7 +237,7 @@ func isZeroValue(fieldType string, val any) bool {
 	return false
 }
 
-// coerceType 将输入值转换为字段类型对应的 Go 类型。
+// coerceType 类型转换。
 func coerceType(f *Field, val any) (any, error) {
 	if val == nil {
 		return nil, nil
@@ -231,11 +245,9 @@ func coerceType(f *Field, val any) (any, error) {
 	if s, ok := val.(string); ok && s == "" {
 		return nil, nil
 	}
-
 	switch f.FieldType {
 	case "text":
 		return fmt.Sprintf("%v", val), nil
-
 	case "integer", "time":
 		switch v := val.(type) {
 		case float64:
@@ -256,7 +268,6 @@ func coerceType(f *Field, val any) (any, error) {
 		default:
 			return nil, fmt.Errorf("期望整数类型")
 		}
-
 	case "real":
 		switch v := val.(type) {
 		case float64:
@@ -274,7 +285,6 @@ func coerceType(f *Field, val any) (any, error) {
 		default:
 			return nil, fmt.Errorf("期望浮点数类型")
 		}
-
 	case "boolean":
 		switch v := val.(type) {
 		case bool:
@@ -295,7 +305,6 @@ func coerceType(f *Field, val any) (any, error) {
 		default:
 			return nil, fmt.Errorf("期望布尔类型")
 		}
-
 	default:
 		return val, nil
 	}

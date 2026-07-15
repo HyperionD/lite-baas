@@ -3,6 +3,7 @@ package baas
 import (
 	"database/sql"
 
+	"lite-baas/internal/datasource"
 	"lite-baas/pkg/filter"
 	appErr "lite-baas/pkg/errors"
 	"lite-baas/pkg/httpresp"
@@ -14,17 +15,15 @@ import (
 type DataHandler struct {
 	db             *sql.DB
 	collectionRepo *CollectionRepo
+	manager        *datasource.Manager
 }
 
 // NewDataHandler 创建 DataHandler 实例。
-func NewDataHandler(db *sql.DB, cr *CollectionRepo) *DataHandler {
-	return &DataHandler{
-		db:             db,
-		collectionRepo: cr,
-	}
+func NewDataHandler(db *sql.DB, cr *CollectionRepo, mgr *datasource.Manager) *DataHandler {
+	return &DataHandler{db: db, collectionRepo: cr, manager: mgr}
 }
 
-// resolve 根据 URL 中的 collection_slug 查找目标数据表。
+// resolve 根据 URL 中的 collection_slug 查找目标数据表，并从 Manager 取对应数据源的 client。
 func (h *DataHandler) resolve(c *gin.Context) (*Collection, *DynamicCRUD, error) {
 	collectionSlug := c.Param("collection_slug")
 
@@ -36,7 +35,15 @@ func (h *DataHandler) resolve(c *gin.Context) (*Collection, *DynamicCRUD, error)
 		return nil, nil, appErr.Internal("查询数据表失败")
 	}
 
-	crud := NewDynamicCRUD(h.db, collection.Fields)
+	client, err := h.manager.GetClient(0)
+	if collection.DataSourceID != nil {
+		client, err = h.manager.GetClient(*collection.DataSourceID)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+
+	crud := NewDynamicCRUD(client.DB, collection.Fields, client.Dialect)
 	return collection, crud, nil
 }
 

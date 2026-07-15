@@ -51,7 +51,7 @@ func main() {
 	fieldRepo := baas.NewFieldRepo(db)
 	collectionH := baas.NewCollectionHandler(db, collectionRepo, fieldRepo)
 	fieldH := baas.NewFieldHandler(db, collectionRepo, fieldRepo)
-	dataH := baas.NewDataHandler(db, collectionRepo)
+	dataH := baas.NewDataHandler(db, collectionRepo, dsManager)
 
 	// rbac
 	userRepo := rbac.NewUserRepo(db)
