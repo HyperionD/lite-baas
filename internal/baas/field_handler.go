@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"lite-baas/pkg/dialect"
+	"lite-baas/internal/datasource"
 	appErr "lite-baas/pkg/errors"
 	"lite-baas/pkg/httpresp"
 
@@ -17,14 +17,24 @@ type FieldHandler struct {
 	collectionRepo *CollectionRepo
 	fieldRepo      *FieldRepo
 	db             *sql.DB
+	manager        *datasource.Manager
 }
 
-func NewFieldHandler(db *sql.DB, cr *CollectionRepo, fr *FieldRepo) *FieldHandler {
+func NewFieldHandler(db *sql.DB, cr *CollectionRepo, fr *FieldRepo, mgr *datasource.Manager) *FieldHandler {
 	return &FieldHandler{
 		collectionRepo: cr,
 		fieldRepo:      fr,
 		db:             db,
+		manager:        mgr,
 	}
+}
+
+// clientFor 返回 collection 对应数据源的 client。
+func (h *FieldHandler) clientFor(collection *Collection) (*datasource.Client, error) {
+	if collection.DataSourceID == nil {
+		return h.manager.GetClient(0)
+	}
+	return h.manager.GetClient(*collection.DataSourceID)
 }
 
 // Add 添加字段 → ALTER TABLE ADD COLUMN  POST /api/v1/projects/:pid/collections/:cid/fields
@@ -64,23 +74,27 @@ func (h *FieldHandler) Add(c *gin.Context) {
 	}
 
 	// 执行 ALTER TABLE ADD COLUMN
-	addSQL := generateAddColumnSQL(collection.DbTableName, *field, dialect.SQLiteDialect{})
-	if _, err := h.db.Exec(addSQL); err != nil {
+	client, err := h.clientFor(collection)
+	if err != nil {
+		httpresp.RespondError(c, err)
+		return
+	}
+	addSQL := generateAddColumnSQL(collection.DbTableName, *field, client.Dialect)
+	if _, err := client.DB.Exec(addSQL); err != nil {
 		httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("添加列失败: %v", err)))
 		return
 	}
 
 	// 对表达式默认值字段（如 datetime），回填已有行的默认值
-	if backfillSQL := generateBackfillSQL(collection.DbTableName, *field, dialect.SQLiteDialect{}); backfillSQL != "" {
-		if _, err := h.db.Exec(backfillSQL); err != nil {
+	if backfillSQL := generateBackfillSQL(collection.DbTableName, *field, client.Dialect); backfillSQL != "" {
+		if _, err := client.DB.Exec(backfillSQL); err != nil {
 			httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("回填默认值失败: %v", err)))
 			return
 		}
 	}
 
 	if field.IsIndexed {
-		idxSQL := generateCreateIndexSQL(collection.DbTableName, field.ColumnName, dialect.SQLiteDialect{})
-		h.db.Exec(idxSQL)
+		client.DB.Exec(generateCreateIndexSQL(collection.DbTableName, field.ColumnName, client.Dialect))
 	}
 
 	if err := h.fieldRepo.Create(field); err != nil {
@@ -183,8 +197,13 @@ func (h *FieldHandler) Delete(c *gin.Context) {
 		return
 	}
 
-	dropSQL := generateDropColumnSQL(collection.DbTableName, field.ColumnName, dialect.SQLiteDialect{})
-	if _, err := h.db.Exec(dropSQL); err != nil {
+	client, err := h.clientFor(collection)
+	if err != nil {
+		httpresp.RespondError(c, err)
+		return
+	}
+	dropSQL := generateDropColumnSQL(collection.DbTableName, field.ColumnName, client.Dialect)
+	if _, err := client.DB.Exec(dropSQL); err != nil {
 		httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("删除列失败: %v", err)))
 		return
 	}

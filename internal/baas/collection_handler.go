@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"lite-baas/pkg/dialect"
+	"lite-baas/internal/datasource"
 	appErr "lite-baas/pkg/errors"
 	"lite-baas/pkg/dbutil"
 	"lite-baas/pkg/httpresp"
@@ -18,7 +18,7 @@ import (
 var systemTableNames = map[string]bool{
 	"projects": true, "collections": true, "fields": true,
 	"organizations": true, "users": true, "roles": true,
-	"menus": true, "pages": true,
+	"menus": true, "pages": true, "datasources": true,
 }
 
 // CollectionHandler 数据表管理 HTTP 处理器。
@@ -26,109 +26,157 @@ type CollectionHandler struct {
 	collectionRepo *CollectionRepo
 	fieldRepo      *FieldRepo
 	db             *sql.DB
+	manager        *datasource.Manager
 }
 
-func NewCollectionHandler(db *sql.DB, cr *CollectionRepo, fr *FieldRepo) *CollectionHandler {
+func NewCollectionHandler(db *sql.DB, cr *CollectionRepo, fr *FieldRepo, mgr *datasource.Manager) *CollectionHandler {
 	return &CollectionHandler{
 		collectionRepo: cr,
 		fieldRepo:      fr,
 		db:             db,
+		manager:        mgr,
 	}
 }
 
-// Create 创建数据表 POST /api/v1/collections
+// Create 创建数据表 POST /api/v1/collections（支持 create/import 两种模式）。
 func (h *CollectionHandler) Create(c *gin.Context) {
 	var req CreateCollectionReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpresp.RespondError(c, err)
 		return
 	}
-
-	if err := validateTableName(req.TableName); err != nil {
-		httpresp.RespondError(c, err)
+	mode := req.Mode
+	if mode == "" {
+		mode = "create"
+	}
+	if mode != "create" && mode != "import" {
+		httpresp.RespondError(c, appErr.BadRequest("mode 必须为 create 或 import"))
 		return
 	}
 
-	existing, err := h.collectionRepo.FindByTableName(req.TableName)
-	if err != nil && err != sql.ErrNoRows {
-		httpresp.RespondError(c, appErr.Internal("校验表名失败"))
-		return
-	}
-	if existing != nil {
-		httpresp.RespondError(c, appErr.Conflict("表名已存在"))
-		return
+	// 获取目标 client
+	client, err := h.manager.GetClient(0)
+	if req.DatasourceID != nil {
+		client, err = h.manager.GetClient(*req.DatasourceID)
+		if err != nil {
+			httpresp.RespondError(c, err)
+			return
+		}
 	}
 
 	apiSlug := req.APISlug
 	if apiSlug == "" {
 		apiSlug = req.TableName
 	}
+	var fields []Field
+	var tableName string
+	origin := mode
 
-	if err := validateFields(req.Fields); err != nil {
-		httpresp.RespondError(c, err)
-		return
-	}
-
-	tableName := req.TableName
-
-	fields := make([]Field, len(req.Fields))
-	for i, f := range req.Fields {
-		fields[i] = Field{
-			Name:         f.Name,
-			ColumnName:   f.Name,
-			FieldType:    f.FieldType,
-			Required:     true,
-			Unique:       f.Unique,
-			DefaultValue: f.DefaultValue,
-			MaxLength:    f.MaxLength,
-			SortOrder:    f.SortOrder,
-			IsIndexed:    f.IsIndexed,
+	if mode == "import" {
+		if req.SourceTable == "" {
+			httpresp.RespondError(c, appErr.BadRequest("import 模式必须提供 source_table"))
+			return
 		}
-		if fields[i].SortOrder == 0 {
-			fields[i].SortOrder = i
+		tableName = req.SourceTable
+		cols, err := datasource.Inspector{}.InspectColumns(client, req.SourceTable)
+		if err != nil {
+			httpresp.RespondError(c, appErr.BadRequest("反射表结构失败: "+err.Error()))
+			return
 		}
-	}
-
-	ddl := generateCreateTableSQL(tableName, fields, dialect.SQLiteDialect{})
-	if _, err := h.db.Exec(ddl); err != nil {
-		httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("创建数据表失败: %v", err)))
-		return
+		fields = make([]Field, 0, len(cols))
+		for i, col := range cols {
+			if isReserved(strings.ToLower(col.Name)) {
+				continue
+			}
+			fields = append(fields, Field{
+				Name:       col.Name,
+				ColumnName: col.Name,
+				FieldType:  client.Dialect.NativeToLogical(col.DataType),
+				Required:   !col.IsNullable,
+				SortOrder:  i,
+			})
+		}
+		if len(fields) == 0 {
+			httpresp.RespondError(c, appErr.BadRequest("该表没有可导入的字段"))
+			return
+		}
+	} else {
+		if err := validateTableName(req.TableName); err != nil {
+			httpresp.RespondError(c, err)
+			return
+		}
+		existing, err := h.collectionRepo.FindByTableName(req.TableName)
+		if err != nil && err != sql.ErrNoRows {
+			httpresp.RespondError(c, appErr.Internal("校验表名失败"))
+			return
+		}
+		if existing != nil {
+			httpresp.RespondError(c, appErr.Conflict("表名已存在"))
+			return
+		}
+		if err := validateFields(req.Fields); err != nil {
+			httpresp.RespondError(c, err)
+			return
+		}
+		tableName = req.TableName
+		fields = make([]Field, len(req.Fields))
+		for i, f := range req.Fields {
+			fields[i] = Field{
+				Name: f.Name, ColumnName: f.Name, FieldType: f.FieldType,
+				Required: true, Unique: f.Unique, DefaultValue: f.DefaultValue,
+				MaxLength: f.MaxLength, SortOrder: f.SortOrder, IsIndexed: f.IsIndexed,
+			}
+			if fields[i].SortOrder == 0 {
+				fields[i].SortOrder = i
+			}
+		}
+		ddl := generateCreateTableSQL(tableName, fields, client.Dialect)
+		if _, err := client.DB.Exec(ddl); err != nil {
+			httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("创建数据表失败: %v", err)))
+			return
+		}
 	}
 
 	collection := &Collection{
-		DbTableName: tableName,
-		APISlug:     apiSlug,
-		Description: req.Description,
+		DbTableName:  tableName,
+		APISlug:      apiSlug,
+		Description:  req.Description,
+		DataSourceID: req.DatasourceID,
+		Origin:       origin,
 	}
 
 	err = dbutil.WithTx(h.db, func(tx *sql.Tx) error {
 		res, err := tx.Exec(
-			"INSERT INTO collections (table_name, api_slug, description, is_system, created_at, updated_at) VALUES (?, ?, ?, 0, datetime('now'), datetime('now'))",
+			"INSERT INTO collections (table_name, api_slug, description, is_system, datasource_id, origin, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?, datetime('now'), datetime('now'))",
 			collection.DbTableName, collection.APISlug, collection.Description,
+			sqlNullUint(collection.DataSourceID), originOr(collection.Origin),
 		)
 		if err != nil {
 			return err
 		}
 		id, _ := res.LastInsertId()
 		collection.ID = uint(id)
-
-		// 在同一个事务内批量插入字段
 		for i := range fields {
 			fields[i].CollectionID = collection.ID
 		}
-		if err := batchCreateFieldsTx(tx, fields); err != nil {
-			return err
-		}
-		return nil
+		return batchCreateFieldsTx(tx, fields)
 	})
 	if err != nil {
-		h.db.Exec(generateDropTableSQL(tableName, dialect.SQLiteDialect{}))
-		httpresp.RespondError(c, appErr.Conflict("数据表已存在"))
+		if mode == "create" {
+			client.DB.Exec(generateDropTableSQL(tableName, client.Dialect))
+		}
+		httpresp.RespondError(c, appErr.Conflict("数据表创建失败: "+err.Error()))
 		return
 	}
-
 	collection.Fields = fields
 	httpresp.Created(c, collection)
+}
+
+func sqlNullUint(p *uint) any {
+	if p == nil {
+		return nil
+	}
+	return *p
 }
 
 // List 列出所有数据表 GET /api/v1/collections
@@ -199,6 +247,7 @@ func (h *CollectionHandler) Update(c *gin.Context) {
 }
 
 // Delete 删除数据表并 DROP 对应的物理表 DELETE /api/v1/collections/:cid
+// import 模式只删元数据，不 DROP 外部表。
 func (h *CollectionHandler) Delete(c *gin.Context) {
 	cid, err := strconv.ParseUint(c.Param("cid"), 10, 64)
 	if err != nil {
@@ -229,8 +278,18 @@ func (h *CollectionHandler) Delete(c *gin.Context) {
 		httpresp.RespondError(c, appErr.Internal("删除数据表失败"))
 		return
 	}
-
-	h.db.Exec(generateDropTableSQL(collection.DbTableName, dialect.SQLiteDialect{}))
+	// import 模式不 DROP 外部表
+	if collection.Origin == "import" {
+		httpresp.NoContent(c)
+		return
+	}
+	client, err := h.manager.GetClient(0)
+	if collection.DataSourceID != nil {
+		client, err = h.manager.GetClient(*collection.DataSourceID)
+	}
+	if err == nil {
+		client.DB.Exec(generateDropTableSQL(collection.DbTableName, client.Dialect))
+	}
 	httpresp.NoContent(c)
 }
 

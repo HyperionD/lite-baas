@@ -49,8 +49,8 @@ func main() {
 	// baas 数据平台
 	collectionRepo := baas.NewCollectionRepo(db)
 	fieldRepo := baas.NewFieldRepo(db)
-	collectionH := baas.NewCollectionHandler(db, collectionRepo, fieldRepo)
-	fieldH := baas.NewFieldHandler(db, collectionRepo, fieldRepo)
+	collectionH := baas.NewCollectionHandler(db, collectionRepo, fieldRepo, dsManager)
+	fieldH := baas.NewFieldHandler(db, collectionRepo, fieldRepo, dsManager)
 	dataH := baas.NewDataHandler(db, collectionRepo, dsManager)
 
 	// rbac
