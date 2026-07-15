@@ -10,23 +10,28 @@ const (
 
 // Collection 用户定义的数据表，对应一张物理 SQLite 表。
 type Collection struct {
-	ID          uint      `json:"id"`
-	DbTableName string    `json:"table_name"`
-	APISlug     string    `json:"api_slug"`
-	Description string    `json:"description"`
-	IsSystem    bool      `json:"is_system"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID           uint      `json:"id"`
+	DbTableName  string    `json:"table_name"`
+	APISlug      string    `json:"api_slug"`
+	Description  string    `json:"description"`
+	IsSystem     bool      `json:"is_system"`
+	DataSourceID *uint     `json:"datasource_id"`
+	Origin       string    `json:"origin"` // create | import
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 
 	Fields []Field `json:"fields,omitempty"` // 运行时手动填充，非 ORM 自动
 }
 
 // CreateCollectionReq 创建数据表的请求体。
 type CreateCollectionReq struct {
-	TableName   string           `json:"table_name" binding:"required,min=1,max=128"`
-	APISlug     string           `json:"api_slug" binding:"max=128"`
-	Description string           `json:"description" binding:"max=2000"`
-	Fields      []CreateFieldReq `json:"fields" binding:"required,min=1,dive"`
+	TableName    string           `json:"table_name" binding:"required,min=1,max=128"`
+	APISlug      string           `json:"api_slug" binding:"max=128"`
+	Description  string           `json:"description" binding:"max=2000"`
+	DatasourceID *uint            `json:"datasource_id"`
+	Mode         string           `json:"mode"`         // create(默认) | import
+	SourceTable  string           `json:"source_table"` // import 模式必填
+	Fields       []CreateFieldReq `json:"fields" binding:"required,min=1,dive"`
 }
 
 // UpdateCollectionReq 更新数据表的请求体。

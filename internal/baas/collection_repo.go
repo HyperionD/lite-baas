@@ -17,11 +17,11 @@ func NewCollectionRepo(db *sql.DB) *CollectionRepo {
 	return &CollectionRepo{db: db}
 }
 
-var collectionCols = []string{"id", "table_name", "api_slug", "description", "is_system", "created_at", "updated_at"}
+var collectionCols = []string{"id", "table_name", "api_slug", "description", "is_system", "datasource_id", "origin", "created_at", "updated_at"}
 
 func scanCollection(row *sql.Row) (*Collection, error) {
 	c := &Collection{}
-	err := row.Scan(&c.ID, &c.DbTableName, &c.APISlug, &c.Description, &c.IsSystem, &c.CreatedAt, &c.UpdatedAt)
+	err := row.Scan(&c.ID, &c.DbTableName, &c.APISlug, &c.Description, &c.IsSystem, &c.DataSourceID, &c.Origin, &c.CreatedAt, &c.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -30,8 +30,9 @@ func scanCollection(row *sql.Row) (*Collection, error) {
 
 func (r *CollectionRepo) Create(c *Collection) error {
 	sqlStr, args, err := sq.Insert(TableCollections).
-		Columns("table_name", "api_slug", "description", "is_system", "created_at", "updated_at").
+		Columns("table_name", "api_slug", "description", "is_system", "datasource_id", "origin", "created_at", "updated_at").
 		Values(c.DbTableName, c.APISlug, c.Description, boolToInt(c.IsSystem),
+			c.DataSourceID, originOr(c.Origin),
 			sq.Expr("datetime('now')"), sq.Expr("datetime('now')")).
 		ToSql()
 	if err != nil {
@@ -61,7 +62,7 @@ func (r *CollectionRepo) FindAll() ([]Collection, error) {
 	var ids []uint
 	for rows.Next() {
 		var c Collection
-		if err := rows.Scan(&c.ID, &c.DbTableName, &c.APISlug, &c.Description, &c.IsSystem, &c.CreatedAt, &c.UpdatedAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.DbTableName, &c.APISlug, &c.Description, &c.IsSystem, &c.DataSourceID, &c.Origin, &c.CreatedAt, &c.UpdatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -133,6 +134,8 @@ func (r *CollectionRepo) Update(c *Collection) error {
 		Set("api_slug", c.APISlug).
 		Set("description", c.Description).
 		Set("is_system", boolToInt(c.IsSystem)).
+		Set("datasource_id", c.DataSourceID).
+		Set("origin", originOr(c.Origin)).
 		Set("updated_at", sq.Expr("datetime('now')")).
 		Where("id = ?", c.ID).ToSql()
 	_, err := r.db.Exec(sqlStr, args...)
@@ -221,4 +224,11 @@ func boolToInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+func originOr(o string) string {
+	if o == "" {
+		return "create"
+	}
+	return o
 }

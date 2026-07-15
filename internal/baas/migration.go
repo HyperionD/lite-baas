@@ -20,6 +20,8 @@ func Migrate(db *sql.DB) error {
 				api_slug TEXT NOT NULL,
 				description TEXT DEFAULT '',
 				is_system INTEGER DEFAULT 0,
+				datasource_id INTEGER DEFAULT NULL,
+				origin TEXT DEFAULT 'create',
 				created_at DATETIME DEFAULT (datetime('now')),
 				updated_at DATETIME DEFAULT (datetime('now'))
 			)`,
