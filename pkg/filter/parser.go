@@ -44,6 +44,11 @@ type Params struct {
 // 允许的字段名白名单（调用方传入）。
 type FieldWhitelist map[string]bool
 
+// Quoter 标识符引用接口，由 dialect 实现（鸭子类型）。
+type Quoter interface {
+	QuoteIdent(name string) string
+}
+
 const (
 	DefaultPage     = 1
 	DefaultPageSize = 20
@@ -143,13 +148,14 @@ func isAllowed(field string, whitelist FieldWhitelist) bool {
 }
 
 // BuildWhere 构建 WHERE 子句的 SQL 片段和参数。
+// q 提供方言化的标识符引用；占位符统一为 ?，由调用方 squirrel PlaceholderFormat 整体转换。
 // 返回格式: (whereClauses []string, args []interface{})
-func (p *Params) BuildWhere() ([]string, []any) {
+func (p *Params) BuildWhere(q Quoter) ([]string, []any) {
 	var clauses []string
 	var args []any
 
 	for _, c := range p.Criteria {
-		quoted := quoteIdent(c.Field)
+		quoted := q.QuoteIdent(c.Field)
 		switch c.Operator {
 		case OpEq:
 			clauses = append(clauses, fmt.Sprintf("%s = ?", quoted))
@@ -205,20 +211,12 @@ func (p *Params) BuildWhere() ([]string, []any) {
 }
 
 // SortClause 构建 ORDER BY 子句。
-func (p *Params) SortClause() string {
+func (p *Params) SortClause(q Quoter) string {
 	if p.Sort == "" {
-		return "id DESC"
+		return q.QuoteIdent("id") + " DESC"
 	}
 	if strings.HasPrefix(p.Sort, "-") {
-		return quoteIdent(p.Sort[1:]) + " DESC"
+		return q.QuoteIdent(p.Sort[1:]) + " DESC"
 	}
-	return quoteIdent(p.Sort) + " ASC"
-}
-
-// quoteIdent 用双引号包裹标识符（SQLite 语法，支持 Unicode 列名）。
-func quoteIdent(name string) string {
-	if strings.Contains(name, "\"") {
-		name = strings.ReplaceAll(name, "\"", "\"\"")
-	}
-	return fmt.Sprintf("\"%s\"", name)
+	return q.QuoteIdent(p.Sort) + " ASC"
 }

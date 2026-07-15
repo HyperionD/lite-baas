@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"lite-baas/pkg/dialect"
 	"lite-baas/pkg/filter"
 	appErr "lite-baas/pkg/errors"
 	"lite-baas/pkg/dbutil"
@@ -27,7 +28,7 @@ func NewDynamicCRUD(db *sql.DB, fields []Field) *DynamicCRUD {
 // List 分页查询数据列表，支持过滤和排序。
 func (d *DynamicCRUD) List(tableName string, fp *filter.Params) ([]map[string]any, int64, error) {
 	baseWhere := sq.Expr("\"_deleted_at\" IS NULL")
-	clauses, args := fp.BuildWhere()
+	clauses, args := fp.BuildWhere(dialect.SQLiteDialect{})
 
 	// COUNT 查询
 	countBuilder := sq.Select("COUNT(*)").From(tableName).Where(baseWhere)
@@ -41,7 +42,7 @@ func (d *DynamicCRUD) List(tableName string, fp *filter.Params) ([]map[string]an
 	// 数据查询
 	qb := sq.Select("*").From(tableName).Where(baseWhere)
 	qb = applySquirrelWhere(qb, clauses, args)
-	qb = qb.OrderBy(fp.SortClause())
+	qb = qb.OrderBy(fp.SortClause(dialect.SQLiteDialect{}))
 
 	// 分页
 	offset := uint64((fp.Page - 1) * fp.PageSize)
