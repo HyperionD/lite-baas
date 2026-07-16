@@ -2,10 +2,12 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
-import { listMenus, createMenu, updateMenu, deleteMenu } from '../api'
+import { listMenus, createMenu, updateMenu, deleteMenu, listPages } from '../api'
 
 const loading = ref(false)
 const menus = ref<any[]>([])
+const pages = ref<any[]>([])
+const pathMode = ref<'app'|'external'>('app')
 
 // 创建/编辑对话框
 const dialogVisible = ref(false)
@@ -14,7 +16,15 @@ const editingMenu = ref<any>(null)
 const form = ref({
   name: '', path: '', icon: '', parent_id: null as number | null,
   sort_order: 0,
+  _appSlug: '',
 })
+
+async function fetchPages() {
+  try {
+    const res = await listPages()
+    pages.value = Array.isArray(res.data) ? res.data : (Array.isArray(res) ? res : [])
+  } catch { pages.value = [] }
+}
 
 async function fetchMenus() {
   loading.value = true
@@ -47,19 +57,25 @@ function buildTree(flatList: any[]): any[] {
 function openCreate(parentId?: number | null) {
   dialogTitle.value = '创建菜单'
   editingMenu.value = null
-  form.value = { name: '', path: '', icon: '', parent_id: parentId ?? null, sort_order: 0 }
+  pathMode.value = 'app'
+  form.value = { name: '', path: '', icon: '', parent_id: parentId ?? null, sort_order: 0, _appSlug: '' }
   dialogVisible.value = true
+  fetchPages()
 }
 
 function openEdit(menu: any) {
   dialogTitle.value = '编辑菜单'
   editingMenu.value = menu
+  fetchPages()
+  const hasPath = !!menu.path
+  pathMode.value = hasPath ? 'external' : 'app'
   form.value = {
     name: menu.name,
     path: menu.path || '',
     icon: menu.icon || '',
     parent_id: menu.parent_id ?? null,
     sort_order: menu.sort_order ?? 0,
+    _appSlug: menu.path?.startsWith('/app/') ? menu.path.replace('/app/', '') : '',
   }
   dialogVisible.value = true
 }
@@ -115,10 +131,15 @@ function flattenTree(tree: any[], depth = 0): any[] {
   return result
 }
 
+function onAppPageSelect(slug: string) {
+  form.value.path = slug ? '/app/' + slug : ''
+}
+
 const iconHints = 'FolderOpened, Document, Setting, User, DataBoard, Grid'
 
 onMounted(() => {
   fetchMenus()
+  fetchPages()
 })
 </script>
 
@@ -160,8 +181,19 @@ onMounted(() => {
         <el-form-item label="菜单名称" required>
           <el-input v-model="form.name" maxlength="128" placeholder="如：系统设置" />
         </el-form-item>
-        <el-form-item label="路径">
-          <el-input v-model="form.path" maxlength="256" placeholder="如 /settings，留空则不可跳转" />
+        <el-form-item label="路径类型">
+          <el-radio-group v-model="pathMode">
+            <el-radio :label="'app'">应用页面</el-radio>
+            <el-radio :label="'external'">外部链接</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="pathMode === 'app'" label="选择页面">
+          <el-select v-model="form._appSlug" style="width:100%" clearable placeholder="选择已创建的应用页面" @change="onAppPageSelect">
+            <el-option v-for="p in pages" :key="p.id" :label="p.name + ' (' + p.slug + ')'" :value="p.slug" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-else label="链接地址">
+          <el-input v-model="form.path" maxlength="512" placeholder="https://example.com 或 /custom-path" />
         </el-form-item>
         <el-form-item label="图标">
           <el-input v-model="form.icon" maxlength="64" :placeholder="'如 ' + iconHints" />
