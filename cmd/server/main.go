@@ -79,11 +79,13 @@ func main() {
 
 	licenseH := baas.NewLicenseHandler(licenseMgr)
 
+	announcementH := baas.NewAnnouncementHandler(db)
+
 	r := router.Setup(&router.Handlers{
 		Collection: collectionH, Field: fieldH, Data: dataH,
 		DataSource: dsHandler,
 		Auth: authH, User: userH, Role: roleH, Org: orgH,
-		Page: pageH, Menu: menuH, Workflow: workflowH, License: licenseH,
+		Page: pageH, Menu: menuH, Workflow: workflowH, License: licenseH, Announcement: announcementH,
 	}, cfg, userRepo)
 	addr := ":" + cfg.Port
 	log.Printf("[main] lite-baas 服务启动在 %s", addr)

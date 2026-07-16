@@ -16,18 +16,19 @@ import (
 
 // Handlers 聚合所有 HTTP 处理器。
 type Handlers struct {
-	Collection  *baas.CollectionHandler
-	Field       *baas.FieldHandler
-	Data        *baas.DataHandler
-	DataSource  *datasource.DataSourceHandler
-	Auth       *rbac.AuthHandler
-	User       *rbac.UserHandler
-	Role       *rbac.RoleHandler
-	Org        *rbac.OrgHandler
-	Page       *appdev.PageHandler
-	Menu       *appdev.MenuHandler
-	Workflow   *workflow.WorkflowHandler
-	License    *baas.LicenseHandler
+	Collection   *baas.CollectionHandler
+	Field        *baas.FieldHandler
+	Data         *baas.DataHandler
+	DataSource   *datasource.DataSourceHandler
+	Auth        *rbac.AuthHandler
+	User        *rbac.UserHandler
+	Role        *rbac.RoleHandler
+	Org         *rbac.OrgHandler
+	Page        *appdev.PageHandler
+	Menu        *appdev.MenuHandler
+	Workflow    *workflow.WorkflowHandler
+	License     *baas.LicenseHandler
+	Announcement *baas.AnnouncementHandler
 }
 
 // Setup 创建 Gin 引擎，注册中间件和路由。

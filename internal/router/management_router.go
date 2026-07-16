@@ -120,6 +120,16 @@ func registerManagementRoutes(v1 *gin.RouterGroup, h *Handlers, userRepo *rbac.U
 		licenseRoutes.POST("/activate", h.License.Activate)
 	}
 
+	// 公告管理
+	announcements := v1.Group("/announcements")
+	{
+		announcements.GET("", h.Announcement.List)
+		announcements.POST("", h.Announcement.Create)
+		announcements.PUT("/:id", h.Announcement.Update)
+		announcements.DELETE("/:id", h.Announcement.Delete)
+		announcements.GET("/latest", h.Announcement.GetLatest)
+	}
+
 	// 数据源管理
 	ds := v1.Group("/datasources")
 	{
