@@ -24,6 +24,7 @@ const titleMap: Record<string, string> = {
 const titlePatterns: [RegExp, string][] = [
   [/^\/pages\/\d+\/builder$/, '开发'],
   [/^\/app\/[^/]+\/preview$/, '预览'],
+  [/^\/workflows\/\d+\/designer$/, '流程设计'],
 ]
 
 function resolveTitle(path: string): string {
@@ -42,10 +43,12 @@ export function useTabStore(router?: Router) {
     tabs,
     activePath,
 
-    openTab(path: string) {
+    openTab(path: string, title?: string) {
       const existing = tabs.value.find(t => t.path === path)
       if (!existing) {
-        tabs.value.push({ path, title: resolveTitle(path) })
+        tabs.value.push({ path, title: title || resolveTitle(path) })
+      } else if (title) {
+        existing.title = title
       }
       activePath.value = path
     },
@@ -66,6 +69,9 @@ export function useTabStore(router?: Router) {
         if (next) {
           activePath.value = next.path
           if (_router) _router.push(next.path)
+        } else if (_router) {
+          // 无标签页时跳转首页
+          _router.push('/home')
         }
       }
     },
