@@ -29,7 +29,7 @@ const router = createRouter({
 
 // 导航守卫：检查登录状态
 router.beforeEach(async (to, _from, next) => {
-  const token = localStorage.getItem('token')
+  const token = localStorage.getItem('token') || sessionStorage.getItem('token')
 
   if (to.meta.requiresAuth) {
     if (!token) {

@@ -506,7 +506,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   // 离开前立即保存，不做防抖
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
-  const token = localStorage.getItem('token')
+  const token = localStorage.getItem('token') || sessionStorage.getItem('token')
   fetch(`/api/v1/pages/${pageId}/draft`, {
     method: 'PUT',
     headers: {
@@ -663,12 +663,12 @@ onBeforeUnmount(() => {
                   <el-option v-for="opt in getActionOptionsForTarget(action.target)" :key="opt.value" :label="opt.label" :value="opt.value" />
                 </el-select>
               </div>
-              <div class="editor-section" style="flex:1">
+              <div class="editor-section" style="flex:1" v-if="!['startWorkflow', 'approveTask', 'rejectTask'].includes(action.type)">
                 <div class="editor-label">目标组件</div>
-                <el-select v-model="action.target" style="width:100%" size="small" clearable placeholder="选择组件" v-if="!['startWorkflow', 'approveTask', 'rejectTask'].includes(action.type)">
+                <el-select v-model="action.target" style="width:100%" size="small" clearable placeholder="选择组件">
                   <el-option v-for="opt in getAvailableComponentOptions()" :key="opt.value" :label="opt.label" :value="opt.value" />
                 </el-select>
-              <el-button size="small" type="danger" circle :icon="Delete" style="margin-top:20px;flex-shrink:0" @click="removeAction(ai)" />
+              <el-button size="small" type="danger" circle :icon="Delete" class="delete-btn" @click="removeAction(ai)" />
             </div>
             <!-- 流程动作参数 -->
             <div v-if="action.type === 'startWorkflow'" class="action-params">
@@ -828,7 +828,11 @@ onBeforeUnmount(() => {
 
 .event-editor { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: var(--glass-radius-sm); padding: 12px; }
 .event-editor-title { font-size: 13px; font-weight: 600; color: #0F172A; margin-bottom: 12px; }
-.action-row { display: flex; gap: 8px; align-items: flex-start; }
+.action-row { display: flex; flex-direction: column; gap: 8px; padding: 10px; background: rgba(0,0,0,0.02); border-radius: 8px; border: 1px solid #F1F5F9; margin-bottom: 8px; position: relative; }
+.action-row .editor-section { width: 100%; margin-bottom: 0; }
+.action-row .delete-btn { position: absolute; top: 8px; right: 8px; margin-top: 0 !important; }
+.action-params { margin-top: 8px; }
+.action-params .editor-section { margin-bottom: 10px; }
 
 /* 容器组件样式 */
 .canvas-item.is-container { border-style: dashed; }
