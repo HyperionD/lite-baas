@@ -85,11 +85,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="admin-page">
+  <div class="page-container">
     <div class="page-header">
-      <h2 class="page-header-title">应用开发</h2>
       <el-button type="primary" :icon="Plus" @click="openCreate">创建页面</el-button>
     </div>
+    <div class="page-body">
 
     <div v-if="pages.length === 0 && !loading" class="empty-state">
       <el-empty description="暂无页面，点击上方按钮创建第一个页面" />
@@ -142,26 +142,11 @@ onMounted(() => {
         <el-button type="primary" @click="handleCreate" :disabled="!form.name || !form.slug">创建</el-button>
       </template>
     </el-dialog>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.admin-page {
-  padding: 24px;
-  max-width: 1440px;
-}
-
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 24px;
-}
-
-.page-header h2 {
-  margin: 0;
-}
-
 .page-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
@@ -174,15 +159,17 @@ onMounted(() => {
   align-items: flex-start;
   gap: 16px;
   padding: 20px;
-  background: #fff;
-  border-radius: var(--baas-card-radius, 8px);
-  box-shadow: var(--baas-card-shadow);
+  background: #FFFFFF;
+  border-radius: var(--glass-radius-lg);
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.03);
   cursor: pointer;
-  transition: box-shadow 0.2s;
+  transition: all 0.2s ease;
 }
 
 .page-card:hover {
-  box-shadow: var(--baas-card-shadow-hover);
+  border-color: rgba(99, 102, 241, 0.25);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05), 0 8px 24px rgba(0,0,0,0.04);
 }
 
 .page-card-icon {
@@ -191,8 +178,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--baas-primary-bg, #e6f4ff);
-  color: var(--baas-primary);
+  background: #EEF2FF;
+  color: #6366F1;
   border-radius: 8px;
   flex-shrink: 0;
 }
@@ -205,14 +192,15 @@ onMounted(() => {
 .page-card-title {
   font-size: 16px;
   font-weight: 600;
+  color: #0F172A;
   margin-bottom: 4px;
 }
 
 .page-card-slug {
   font-size: 12px;
-  color: #8c8c8c;
+  color: #94A3B8;
   margin-bottom: 8px;
-  font-family: monospace;
+  font-family: var(--baas-code-font);
 }
 
 .page-card-meta {
@@ -223,13 +211,19 @@ onMounted(() => {
 
 .comp-count {
   font-size: 12px;
-  color: #8c8c8c;
+  color: #94A3B8;
 }
 
 .page-card-delete {
   position: absolute;
   top: 8px;
   right: 8px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.page-card:hover .page-card-delete {
+  opacity: 1;
 }
 
 .empty-state {

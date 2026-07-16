@@ -92,51 +92,51 @@ onMounted(fetchUsers)
 </script>
 
 <template>
-  <div class="admin-page">
+  <div class="page-container">
     <div class="page-header">
-      <h2 class="page-header-title">用户管理</h2>
       <el-button type="primary" :icon="Plus" @click="openCreate">创建用户</el-button>
     </div>
+    <div class="page-body">
+      <div v-if="users.length === 0 && !loading" class="empty-state">
+        <el-empty description="暂无用户">
+          <el-button type="primary" :icon="Plus" @click="openCreate">创建第一个用户</el-button>
+        </el-empty>
+      </div>
 
-    <div v-if="users.length === 0 && !loading" class="empty-state">
-      <el-empty description="暂无用户">
-        <el-button type="primary" :icon="Plus" @click="openCreate">创建第一个用户</el-button>
-      </el-empty>
-    </div>
+      <el-table v-else v-loading="loading" :data="users" stripe border style="width:100%">
+        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column prop="username" label="用户名" min-width="120" />
+        <el-table-column prop="display_name" label="显示名" min-width="120" />
+        <el-table-column prop="email" label="邮箱" min-width="160" />
+        <el-table-column label="组织" min-width="120">
+          <template #default="{ row }">
+            {{ row.organization?.name || '-' }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="status" label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 'active' ? 'success' : 'danger'" size="small">
+              {{ row.status === 'active' ? '正常' : '禁用' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="140" fixed="right">
+          <template #default="{ row }">
+            <el-button size="small" link @click="openEdit(row)">编辑</el-button>
+            <el-button size="small" type="danger" link @click="handleDelete(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
 
-    <el-table v-else v-loading="loading" :data="users" stripe border style="width:100%">
-      <el-table-column prop="id" label="ID" width="70" />
-      <el-table-column prop="username" label="用户名" min-width="120" />
-      <el-table-column prop="display_name" label="显示名" min-width="120" />
-      <el-table-column prop="email" label="邮箱" min-width="160" />
-      <el-table-column label="组织" min-width="120">
-        <template #default="{ row }">
-          {{ row.organization?.name || '-' }}
-        </template>
-      </el-table-column>
-      <el-table-column prop="status" label="状态" width="90">
-        <template #default="{ row }">
-          <el-tag :type="row.status === 'active' ? 'success' : 'danger'" size="small">
-            {{ row.status === 'active' ? '正常' : '禁用' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="140" fixed="right">
-        <template #default="{ row }">
-          <el-button size="small" link @click="openEdit(row)">编辑</el-button>
-          <el-button size="small" type="danger" link @click="handleDelete(row)">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-
-    <div class="page-pagination">
-      <el-pagination
-        v-model:current-page="page"
-        :page-size="pageSize"
-        :total="total"
-        layout="prev, pager, next, total"
-        @current-change="onPageChange"
-      />
+      <div class="page-pagination" v-if="total > 0">
+        <el-pagination
+          v-model:current-page="page"
+          :page-size="pageSize"
+          :total="total"
+          layout="prev, pager, next, total"
+          @current-change="onPageChange"
+        />
+      </div>
     </div>
 
     <!-- 创建/编辑对话框 -->
@@ -169,27 +169,15 @@ onMounted(fetchUsers)
 </template>
 
 <style scoped>
-.admin-page {
-  padding: 24px;
-  max-width: 1440px;
-}
-
-.page-header {
+.empty-state {
+  padding: 80px 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 24px;
+  justify-content: center;
 }
 
 .page-pagination {
   display: flex;
   justify-content: flex-end;
-  margin-top: 16px;
-}
-
-.empty-state {
-  padding: 80px 0;
-  display: flex;
-  justify-content: center;
+  padding: 4px 0;
 }
 </style>

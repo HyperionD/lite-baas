@@ -81,11 +81,11 @@ onMounted(fetchList)
 </script>
 
 <template>
-  <div class="p-4">
-    <div class="flex justify-between mb-3">
-      <h2 class="text-lg font-bold">数据源管理</h2>
+  <div class="page-container">
+    <div class="page-header">
       <el-button type="primary" :icon="Plus" @click="openCreate">新建</el-button>
     </div>
+    <div class="page-body">
     <el-table v-loading="loading" :data="list" border>
       <el-table-column prop="id" label="ID" width="60" />
       <el-table-column prop="name" label="名称" />
@@ -96,10 +96,10 @@ onMounted(fetchList)
         </template>
       </el-table-column>
       <el-table-column prop="status" label="状态" width="80" />
-      <el-table-column label="操作" width="240">
+      <el-table-column label="操作" width="280">
         <template #default="{ row }">
-          <el-button size="small" :icon="Connection" @click="testConn(row)">测试</el-button>
-          <el-button size="small" :icon="Edit" @click="openEdit(row)">编辑</el-button>
+          <el-button size="small" type="success" :icon="Connection" @click="testConn(row)">测试</el-button>
+          <el-button size="small" type="primary" :icon="Edit" @click="openEdit(row)">编辑</el-button>
           <el-button size="small" type="danger" :icon="Delete" @click="remove(row)">删除</el-button>
         </template>
       </el-table-column>
@@ -142,5 +142,6 @@ onMounted(fetchList)
         <el-button type="primary" @click="submit">确定</el-button>
       </template>
     </el-dialog>
+    </div>
   </div>
 </template>

@@ -61,12 +61,7 @@ onMounted(() => { fetchWorkflows(); fetchInstances() })
 </script>
 
 <template>
-  <div class="page-shell">
-    <el-card class="page-card">
-      <div class="page-header">
-        <span class="page-title">流程实例</span>
-      </div>
-
+  <div class="page-container">
       <div class="filter-bar">
         <el-select v-model="filterDefId" size="small" clearable placeholder="按流程筛选" style="width:200px;margin-right:12px" @change="fetchInstances">
           <el-option v-for="wf in workflows" :key="wf.id" :label="wf.name" :value="wf.id" />
@@ -77,6 +72,7 @@ onMounted(() => { fetchWorkflows(); fetchInstances() })
         <el-switch v-model="filterMine" active-text="我的发起" @change="fetchInstances" style="margin-left:12px" />
       </div>
 
+      <div class="page-body">
       <el-table :data="instances" v-loading="loading" stripe style="width:100%">
         <el-table-column prop="definition_name" label="流程定义" min-width="160" />
         <el-table-column prop="initiator_name" label="发起人" width="120" />
@@ -97,14 +93,10 @@ onMounted(() => { fetchWorkflows(); fetchInstances() })
           </template>
         </el-table-column>
       </el-table>
-    </el-card>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.page-shell { padding: 24px; }
-.page-card { margin-bottom: 24px; }
-.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-.page-title { font-size: 18px; font-weight: 600; }
-.filter-bar { display: flex; align-items: center; margin-bottom: 16px; }
+.filter-bar { padding: 12px 16px 0; display: flex; align-items: center; gap: 8px; margin-bottom: 0; }
 </style>

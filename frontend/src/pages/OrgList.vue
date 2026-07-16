@@ -74,19 +74,18 @@ onMounted(fetchOrgs)
 </script>
 
 <template>
-  <div class="admin-page">
+  <div class="page-container">
     <div class="page-header">
-      <h2 class="page-header-title">组织管理</h2>
       <el-button type="primary" :icon="Plus" @click="openCreate">创建组织</el-button>
     </div>
+    <div class="page-body">
+      <div v-if="orgs.length === 0 && !loading" class="empty-state">
+        <el-empty description="暂无组织">
+          <el-button type="primary" :icon="Plus" @click="openCreate">创建第一个组织</el-button>
+        </el-empty>
+      </div>
 
-    <div v-if="orgs.length === 0 && !loading" class="empty-state">
-      <el-empty description="暂无组织">
-        <el-button type="primary" :icon="Plus" @click="openCreate">创建第一个组织</el-button>
-      </el-empty>
-    </div>
-
-    <el-table v-else v-loading="loading" :data="orgs" stripe border style="width:100%">
+      <el-table v-else v-loading="loading" :data="orgs" stripe border style="width:100%">
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column prop="name" label="组织名" min-width="140" />
       <el-table-column prop="slug" label="标识" min-width="120" />
@@ -119,22 +118,11 @@ onMounted(fetchOrgs)
         </el-button>
       </template>
     </el-dialog>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.admin-page {
-  padding: 24px;
-  max-width: 1440px;
-}
-
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 24px;
-}
-
 .empty-state {
   padding: 80px 0;
   display: flex;

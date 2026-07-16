@@ -61,11 +61,8 @@ onMounted(loadTasks)
 </script>
 
 <template>
-  <div class="page-shell">
-    <el-card class="page-card">
-      <div class="page-header">
-        <span class="page-title">我的待办</span>
-      </div>
+  <div class="page-container">
+    <div class="page-body">
       <el-table :data="tasks" v-loading="loading" stripe style="width:100%">
         <el-table-column prop="node_name" label="节点名称" min-width="160" />
         <el-table-column prop="instance_name" label="所属流程" min-width="160" />
@@ -82,7 +79,7 @@ onMounted(loadTasks)
           </template>
         </el-table-column>
       </el-table>
-    </el-card>
+    </div>
 
     <el-dialog v-model="dialogVisible" title="审批任务" width="600px">
       <template v-if="currentTask">
@@ -114,17 +111,13 @@ onMounted(loadTasks)
 </template>
 
 <style scoped>
-.page-shell { padding: 24px; }
-.page-card { margin-bottom: 24px; }
-.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-.page-title { font-size: 18px; font-weight: 600; }
 .task-info { margin-bottom: 16px; }
-.info-row { font-size: 14px; margin-bottom: 8px; color: #333; }
-.info-label { color: #999; margin-right: 8px; }
+.info-row { font-size: 14px; margin-bottom: 8px; color: #334155; }
+.info-label { color: #94A3B8; margin-right: 8px; }
 .business-data-section, .comment-section { margin-bottom: 16px; }
-.section-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #333; }
-.data-list { background: #f5f7fa; padding: 12px; border-radius: 6px; }
+.section-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #0F172A; }
+.data-list { background: #F8FAFC; padding: 12px 16px; border-radius: 8px; border: 1px solid #F1F5F9; }
 .data-row { font-size: 13px; margin-bottom: 4px; }
-.data-key { color: #666; }
-.data-val { color: #333; }
+.data-key { color: #64748B; }
+.data-val { color: #0F172A; }
 </style>

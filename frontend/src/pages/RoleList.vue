@@ -85,19 +85,18 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="admin-page">
+  <div class="page-container">
     <div class="page-header">
-      <h2 class="page-header-title">角色管理</h2>
       <el-button type="primary" :icon="Plus" @click="openCreate">创建角色</el-button>
     </div>
+    <div class="page-body">
+      <div v-if="roles.length === 0 && !loading" class="empty-state">
+        <el-empty description="暂无角色">
+          <el-button type="primary" :icon="Plus" @click="openCreate">创建第一个角色</el-button>
+        </el-empty>
+      </div>
 
-    <div v-if="roles.length === 0 && !loading" class="empty-state">
-      <el-empty description="暂无角色">
-        <el-button type="primary" :icon="Plus" @click="openCreate">创建第一个角色</el-button>
-      </el-empty>
-    </div>
-
-    <el-table v-else v-loading="loading" :data="roles" stripe border style="width:100%">
+      <el-table v-else v-loading="loading" :data="roles" stripe border style="width:100%">
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column prop="name" label="角色名" min-width="120" />
       <el-table-column prop="slug" label="标识" min-width="100" />
@@ -136,22 +135,11 @@ onMounted(() => {
         </el-button>
       </template>
     </el-dialog>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.admin-page {
-  padding: 24px;
-  max-width: 1440px;
-}
-
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 24px;
-}
-
 .empty-state {
   padding: 80px 0;
   display: flex;

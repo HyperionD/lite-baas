@@ -118,7 +118,6 @@ onUnmounted(() => { resizeObserver?.disconnect(); window.removeEventListener('re
     <div v-if="error" class="app-page-error"><div class="error-icon">!</div><h2>{{ error }}</h2><p>无法加载此页面。</p></div>
     <div v-else-if="loading" class="app-page-loading"><div class="loading-spinner" /><p>加载页面中...</p></div>
     <template v-else>
-      <div v-if="page?.name" class="app-page-title">{{ page.name }} <el-tag size="small" type="warning" style="margin-left:12px">预览</el-tag></div>
       <div v-if="dsl?.components?.length > 0" class="canvas-wrapper" ref="wrapperRef">
         <div class="canvas" :style="{ width: wrapperW + 'px', height: canvasH + 'px' }">
           <div v-for="comp in nonDialogComponents" :key="comp.id" :class="['canvas-comp', 'comp-type-' + comp.type]" :style="compStyle(comp, layout, viewScale)">
@@ -134,15 +133,14 @@ onUnmounted(() => { resizeObserver?.disconnect(); window.removeEventListener('re
 
 </template>
 <style scoped>
-.app-page-shell { min-height: 100%; padding: 20px; }
+.app-page-shell { min-height: 100%; padding: 12px; }
 .app-page-body { width: 100%; }
-.app-page-title { font-size: 24px; font-weight: 700; color: #0f172a; margin-bottom: 24px; padding: 24px 24px 0; }
 .canvas-wrapper { width: 100%; overflow: auto; }
 .canvas { position: relative; margin: 0 auto; }
-.canvas-comp { position: absolute; background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); overflow: auto; }
-.app-page-error, .app-page-loading, .app-page-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60vh; color: #8c8c8c; text-align: center; }
-.error-icon { width: 56px; height: 56px; border-radius: 50%; background: #ff4d4f; color: #fff; font-size: 28px; font-weight: bold; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
-.app-page-error h2 { margin: 0 0 8px; color: #262626; font-size: 20px; }
-.loading-spinner { width: 36px; height: 36px; border: 3px solid #e8e8e8; border-top-color: var(--baas-primary); border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 12px; }
+.canvas-comp { position: absolute; background: #FFFFFF; border-radius: var(--glass-radius-lg); border: 1px solid #E2E8F0; box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.03); overflow: auto; }
+.app-page-error, .app-page-loading, .app-page-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60vh; color: #94A3B8; text-align: center; }
+.error-icon { width: 56px; height: 56px; border-radius: 50%; background: #FEF2F2; color: #EF4444; font-size: 28px; font-weight: bold; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; border: 1px solid #FEE2E2; }
+.app-page-error h2 { margin: 0 0 8px; color: #0F172A; font-size: 20px; }
+.loading-spinner { width: 36px; height: 36px; border: 3px solid #F1F5F9; border-top-color: #6366F1; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .comp-type-button { background: transparent; box-shadow: none; }</style>

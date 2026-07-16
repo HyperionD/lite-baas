@@ -123,13 +123,12 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="admin-page">
+  <div class="page-container">
     <div class="page-header">
-      <h2 class="page-header-title">菜单管理</h2>
       <el-button type="primary" :icon="Plus" @click="openCreate(null)">创建顶级菜单</el-button>
     </div>
-
-    <el-table v-loading="loading" :data="menus" row-key="id" stripe border style="width:100%"
+    <div class="page-body">
+      <el-table v-loading="loading" :data="menus" row-key="id" stripe border style="width:100%"
       default-expand-all
       :tree-props="{ children: 'children', hasChildren: (row: any) => row.children && row.children.length > 0 }">
       <el-table-column prop="name" label="菜单名称" min-width="160" />
@@ -189,28 +188,13 @@ onMounted(() => {
         </el-button>
       </template>
     </el-dialog>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.admin-page {
-  padding: 24px;
-  max-width: 1440px;
-}
-
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 24px;
-}
-
-.page-header h2 {
-  margin: 0;
-}
-
 .text-muted {
-  color: #bfbfbf;
+  color: #94A3B8;
   font-size: 12px;
 }
 </style>

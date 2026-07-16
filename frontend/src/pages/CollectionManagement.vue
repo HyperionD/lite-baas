@@ -421,14 +421,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="cm-page">
-    <!-- 顶部标题 -->
-      <div class="page-header">
-        <h2 class="page-header-title">数据表管理</h2>
-        <el-button type="primary" :icon="Plus" @click="createDialogVisible = true">创建数据表</el-button>
-      </div>
-
-    <!-- 内容区 -->
+  <div class="page-container">
+    <div class="page-header">
+      <el-button type="primary" :icon="Plus" @click="createDialogVisible = true">创建数据表</el-button>
+    </div>
+    <div class="page-body">
     <div class="cm-body">
       <!-- 左侧：集合列表 -->
       <div class="cm-left">
@@ -797,29 +794,11 @@ onMounted(() => {
         </el-button>
       </template>
     </el-dialog>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.cm-page {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  padding: 16px 24px;
-}
-
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-  flex-shrink: 0;
-}
-
-.page-header h2 {
-  margin: 0;
-}
-
 .cm-body {
   display: flex;
   gap: 16px;
@@ -830,8 +809,9 @@ onMounted(() => {
 .cm-left {
   width: 260px;
   flex-shrink: 0;
-  border: 1px solid #e5e5e5;
-  border-radius: 8px;
+  border: 1px solid #E2E8F0;
+  border-radius: var(--glass-radius-lg);
+  background: #FFFFFF;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -842,24 +822,26 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid #F1F5F9;
   font-weight: 600;
   font-size: 14px;
+  color: #0F172A;
 }
 
 .cm-col-item {
   padding: 10px 16px;
   cursor: pointer;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid #F8FAFC;
   transition: background 0.15s;
   position: relative;
+  color: #475569;
 }
 
-.cm-col-item:hover { background: #f5f5f5; }
-.cm-col-item.active { background: #e6f4ff; }
+.cm-col-item:hover { background: #F8FAFC; }
+.cm-col-item.active { background: #EEF2FF; color: #6366F1; }
 
 .cm-col-name { font-weight: 500; font-size: 14px; }
-.cm-col-meta { font-size: 12px; color: #8c8c8c; margin-top: 2px; }
+.cm-col-meta { font-size: 12px; color: #94A3B8; margin-top: 2px; }
 
 .cm-col-actions {
   position: absolute;
@@ -874,7 +856,7 @@ onMounted(() => {
 .cm-empty {
   padding: 40px 16px;
   text-align: center;
-  color: #bfbfbf;
+  color: #94A3B8;
   font-size: 14px;
 }
 
@@ -883,9 +865,10 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1px solid #e5e5e5;
-  border-radius: 8px;
-  padding: 16px;
+  border: 1px solid #E2E8F0;
+  border-radius: var(--glass-radius-lg);
+  background: #FFFFFF;
+  padding: 20px;
   overflow: hidden;
 }
 
@@ -896,12 +879,12 @@ onMounted(() => {
   margin-bottom: 12px;
 }
 
-.cm-detail-header h3 { margin: 0; font-size: 18px; }
+.cm-detail-header h3 { margin: 0; font-size: 18px; color: #0F172A; }
 
 .cm-api-slug {
   font-size: 12px;
-  color: #8c8c8c;
-  font-family: monospace;
+  color: #64748B;
+  font-family: var(--baas-code-font);
 }
 
 .cm-field-list { margin-bottom: 12px; }
@@ -925,7 +908,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #bfbfbf;
+  color: #94A3B8;
   font-size: 16px;
 }
 
@@ -936,30 +919,32 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   padding: 8px 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid #F1F5F9;
 }
 .api-endpoint:last-child { border-bottom: none; }
 .api-method {
   display: inline-block;
   width: 64px;
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: 6px;
   text-align: center;
-  font-weight: bold;
-  font-size: 12px;
+  font-weight: 700;
+  font-size: 11px;
   color: #fff;
+  letter-spacing: 0.02em;
 }
-.api-method-get { background: #52c41a; }
-.api-method-post { background: #1890ff; }
-.api-method-put { background: #faad14; color: #333; }
-.api-method-delete { background: #f5222d; }
-.api-endpoint code { flex: 1; font-size: 13px; color: #333; }
-.api-desc { font-size: 12px; color: #8c8c8c; }
+.api-method-get { background: #10B981; }
+.api-method-post { background: #6366F1; }
+.api-method-put { background: #F59E0B; }
+.api-method-delete { background: #EF4444; }
+.api-endpoint code { flex: 1; font-size: 13px; color: #334155; font-weight: 500; }
+.api-desc { font-size: 12px; color: #64748B; }
 .api-example {
-  background: #f6f8fa;
-  padding: 10px 14px;
-  border-radius: 4px;
+  background: #F8FAFC;
+  padding: 12px 16px;
+  border-radius: 8px;
   margin-top: 8px;
+  border: 1px solid #F1F5F9;
 }
 .api-example code { font-size: 13px; word-break: break-all; }
 </style>

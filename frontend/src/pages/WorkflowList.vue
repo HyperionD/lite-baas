@@ -63,14 +63,13 @@ onMounted(fetchList)
 </script>
 
 <template>
-  <div class="page-shell">
+  <div class="page-container">
     <el-tabs v-model="activeTab">
       <el-tab-pane label="流程定义" name="definitions">
-        <el-card class="page-card">
           <div class="page-header">
-            <span class="page-title">流程管理</span>
             <el-button type="primary" size="small" @click="openCreateDialog">新建流程</el-button>
           </div>
+          <div class="page-body">
           <el-table :data="workflows" v-loading="loading" stripe style="width:100%">
             <el-table-column prop="name" label="名称" min-width="160" />
             <el-table-column prop="slug" label="标识" min-width="120" />
@@ -91,7 +90,7 @@ onMounted(fetchList)
               </template>
             </el-table-column>
           </el-table>
-        </el-card>
+        </div>
       </el-tab-pane>
     </el-tabs>
 
@@ -116,8 +115,4 @@ onMounted(fetchList)
 </template>
 
 <style scoped>
-.page-shell { padding: 24px; }
-.page-card { margin-bottom: 24px; }
-.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-.page-title { font-size: 18px; font-weight: 600; }
 </style>

@@ -119,7 +119,6 @@ onMounted(init)
   <div class="page-shell">
     <div class="page-header">
       <el-button size="small" @click="router.push('/workflow-instances')">← 返回</el-button>
-      <span class="page-title">流程实例详情</span>
     </div>
 
     <div v-if="loading" class="loading">加载中...</div>
@@ -185,7 +184,7 @@ onMounted(init)
 </template>
 
 <style scoped>
-.page-shell { padding: 24px; }
+.page-shell { padding: 12px; }
 .page-header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
 .page-title { font-size: 18px; font-weight: 600; }
 .loading, .not-found { text-align: center; padding: 60px; color: #999; }

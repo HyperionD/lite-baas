@@ -1,88 +1,260 @@
-/* ===== lite-baas Enterprise Design Tokens ===== */
+/* ============================================================
+   lite-baas — Light Glassmorphism Design System (Bright & Clean)
+   ============================================================ */
 
+/* ============================================================
+   Glassmorphism Core Tokens (Light Theme)
+   ============================================================ */
 :root {
-  /* ---- Brand ---- */
-  --baas-primary: #2563eb;
-  --baas-primary-hover: #3b82f6;
-  --baas-primary-active: #1d4ed8;
-  --baas-primary-bg: #eff6ff;
-  --baas-primary-light: #dbeafe;
+  /* ---- Glass Surfaces (Light) ---- */
+  --glass-bg-subtle: rgba(255, 255, 255, 0.50);
+  --glass-bg-light: rgba(255, 255, 255, 0.70);
+  --glass-bg: rgba(255, 255, 255, 0.85);
+  --glass-bg-medium: rgba(255, 255, 255, 0.92);
+  --glass-bg-heavy: rgba(255, 255, 255, 0.96);
 
-  /* ---- Sidebar ---- */
-  --baas-sidebar-width: 232px;
-  --baas-sidebar-bg: #0f172a;
-  --baas-sidebar-text: rgba(255, 255, 255, 0.55);
-  --baas-sidebar-text-active: #f1f5f9;
-  --baas-sidebar-item-hover: rgba(255, 255, 255, 0.06);
-  --baas-sidebar-item-active: rgba(37, 99, 235, 0.30);
+  --glass-blur-sm: blur(6px);
+  --glass-blur: blur(16px);
+  --glass-blur-lg: blur(24px);
+  --glass-blur-xl: blur(40px);
 
-  /* ---- Header ---- */
-  --baas-header-height: 56px;
-  --baas-header-bg: #fff;
-  --baas-header-border: #e2e8f0;
+  --glass-border: 1px solid rgba(0, 0, 0, 0.06);
+  --glass-border-strong: 1px solid rgba(0, 0, 0, 0.10);
+  --glass-border-accent: 1px solid rgba(99, 102, 241, 0.20);
 
-  /* ---- Content ---- */
-  --baas-content-bg: #f8fafc;
-  --baas-content-padding: 24px;
+  --glass-radius: 12px;
+  --glass-radius-sm: 8px;
+  --glass-radius-lg: 16px;
+  --glass-radius-xl: 20px;
 
-  /* ---- Card ---- */
-  --baas-card-radius: 8px;
-  --baas-card-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03), 0 1px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px 0 rgba(0, 0, 0, 0.02);
-  --baas-card-shadow-hover: 0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 9px 28px 8px rgba(0, 0, 0, 0.05);
+  --glass-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.03);
+  --glass-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.03), 0 2px 8px rgba(0, 0, 0, 0.02);
+  --glass-shadow-lg: 0 2px 8px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.04);
+  --glass-shadow-xl: 0 4px 16px rgba(0, 0, 0, 0.06), 0 16px 48px rgba(0, 0, 0, 0.04);
+
+  /* ---- Brand (Indigo — clean tech accent) ---- */
+  --baas-primary: #6366F1;
+  --baas-primary-hover: #4F46E5;
+  --baas-primary-active: #4338CA;
+  --baas-primary-light: rgba(99, 102, 241, 0.08);
+  --baas-primary-border: rgba(99, 102, 241, 0.25);
+
+  --baas-accent: #06B6D4;
+  --baas-accent-hover: #0891B2;
+
+  /* ---- Layout ---- */
+  --baas-sidebar-width: 240px;
+  --baas-sidebar-collapsed: 64px;
+  --baas-header-height: 44px;
+  --baas-content-padding: 8px;
 
   /* ---- Typography ---- */
-  --baas-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+  --baas-font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+  --baas-code-font: 'SF Mono', 'Fira Code', 'JetBrains Mono', Menlo, Courier, monospace;
+
+  --baas-text-primary: #0F172A;
+  --baas-text-secondary: #475569;
+  --baas-text-muted: #94A3B8;
+  --baas-text-disabled: #CBD5E1;
+
+  --baas-font-size-xs: 11px;
+  --baas-font-size-sm: 12px;
   --baas-font-size-base: 14px;
   --baas-font-size-lg: 16px;
-  --baas-font-size-xl: 22px;
-  --baas-font-size-xxl: 28px;
+  --baas-font-size-xl: 20px;
+  --baas-font-size-xxl: 24px;
   --baas-font-weight-medium: 500;
   --baas-font-weight-semibold: 600;
   --baas-font-weight-bold: 700;
+  --baas-line-height: 1.5;
+  --baas-letter-spacing: -0.01em;
 
   /* ---- Spacing ---- */
-  --baas-space-xs: 4px;
-  --baas-space-sm: 8px;
-  --baas-space-md: 16px;
-  --baas-space-lg: 24px;
-  --baas-space-xl: 32px;
-
-  /* ---- Border ---- */
-  --baas-border-color: #e8e8e8;
-  --baas-border-radius: 6px;
+  --baas-space-1: 4px;
+  --baas-space-2: 8px;
+  --baas-space-3: 12px;
+  --baas-space-4: 16px;
+  --baas-space-5: 20px;
+  --baas-space-6: 24px;
+  --baas-space-8: 32px;
+  --baas-space-10: 40px;
 
   /* ---- Status Colors ---- */
-  --baas-success: #52c41a;
-  --baas-warning: #faad14;
-  --baas-danger: #ff4d4f;
-  --baas-info: #1677ff;
-
-  /* ---- Code ---- */
-  --baas-code-bg: #f5f5f5;
-  --baas-code-color: #c41d7f;
+  --baas-success: #10B981;
+  --baas-success-bg: #ECFDF5;
+  --baas-warning: #F59E0B;
+  --baas-warning-bg: #FFFBEB;
+  --baas-danger: #EF4444;
+  --baas-danger-bg: #FEF2F2;
+  --baas-info: #6366F1;
+  --baas-info-bg: #EEF2FF;
 }
 
-/* ===== Global Reset ===== */
+/* ============================================================
+   Element Plus — Light Glass Theme
+   ============================================================ */
+:root {
+  --el-color-primary: #6366F1;
+  --el-color-primary-light-3: #818CF8;
+  --el-color-primary-light-5: #A5B4FC;
+  --el-color-primary-light-7: #C7D2FE;
+  --el-color-primary-light-8: #DDD6FE;
+  --el-color-primary-light-9: #EEF2FF;
+  --el-color-primary-dark-2: #4F46E5;
+  --el-color-success: #10B981;
+  --el-color-warning: #F59E0B;
+  --el-color-danger: #EF4444;
+  --el-color-info: #64748B;
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+  --el-bg-color: #F8FAFC;
+  --el-bg-color-overlay: #FFFFFF;
+  --el-bg-color-page: #F8FAFC;
+
+  --el-text-color-primary: #0F172A;
+  --el-text-color-regular: #334155;
+  --el-text-color-secondary: #64748B;
+  --el-text-color-placeholder: #94A3B8;
+
+  --el-border-color: #E2E8F0;
+  --el-border-color-light: #F1F5F9;
+  --el-border-color-lighter: #F8FAFC;
+  --el-border-color-extra-light: #FAFBFC;
+
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-border-radius-round: 12px;
+  --el-border-radius-circle: 50%;
+
+  --el-font-size-base: 14px;
+  --el-font-family: var(--baas-font-family);
+  --el-font-weight-primary: 500;
+
+  --el-box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.03);
+  --el-box-shadow-light: 0 1px 2px rgba(0, 0, 0, 0.03), 0 2px 8px rgba(0, 0, 0, 0.02);
+  --el-box-shadow-lighter: 0 1px 2px rgba(0, 0, 0, 0.02);
+  --el-box-shadow-dark: 0 2px 8px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.04);
+
+  --el-fill-color: #F1F5F9;
+  --el-fill-color-light: #F8FAFC;
+  --el-fill-color-lighter: #FAFBFC;
+  --el-fill-color-blank: #FFFFFF;
+  --el-fill-color-dark: #EBEFF5;
+
+  --el-mask-color: rgba(15, 23, 42, 0.30);
+  --el-mask-color-extra-light: rgba(15, 23, 42, 0.10);
 }
 
+/* ---- Table ---- */
+:root {
+  --el-table-bg-color: #FFFFFF;
+  --el-table-tr-bg-color: #FFFFFF;
+  --el-table-header-bg-color: #F8FAFC;
+  --el-table-row-hover-bg-color: #EEF2FF;
+  --el-table-border-color: #F1F5F9;
+  --el-table-border: 1px solid #F1F5F9;
+  --el-table-text-color: #0F172A;
+  --el-table-header-text-color: #64748B;
+}
+
+/* ---- Dialog ---- */
+:root {
+  --el-dialog-bg-color: #FFFFFF;
+  --el-dialog-border-radius: 20px;
+  --el-dialog-box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06), 0 16px 48px rgba(0, 0, 0, 0.04);
+}
+
+/* ---- Input ---- */
+:root {
+  --el-input-bg-color: #FFFFFF;
+  --el-input-border-color: #E2E8F0;
+  --el-input-hover-border-color: #6366F1;
+  --el-input-focus-border-color: #6366F1;
+  --el-input-placeholder-color: #94A3B8;
+  --el-input-border-radius: 10px;
+}
+
+/* ---- Button ---- */
+:root {
+  --el-button-border-radius: 6px;
+}
+
+/* ---- Tag ---- */
+:root {
+  --el-tag-border-radius: 8px;
+}
+
+/* ---- Notification / Message ---- */
+:root {
+  --el-message-notice-content-bg-color: #FFFFFF;
+  --el-message-box-bg-color: #FFFFFF;
+}
+
+/* ---- Dropdown ---- */
+:root {
+  --el-dropdown-menu-bg-color: #FFFFFF;
+  --el-dropdown-menu-item-hover-bg-color: #EEF2FF;
+  --el-dropdown-menu-item-hover-color: #6366F1;
+}
+
+/* ---- Menu ---- */
+:root {
+  --el-menu-bg-color: transparent;
+  --el-menu-text-color: #64748B;
+  --el-menu-active-color: #6366F1;
+  --el-menu-hover-bg-color: #F1F5F9;
+  --el-menu-hover-text-color: #0F172A;
+  --el-menu-item-height: 40px;
+  --el-menu-sub-item-height: 36px;
+}
+
+/* ---- Pagination ---- */
+:root {
+  --el-pagination-button-bg-color: transparent;
+  --el-pagination-hover-color: #6366F1;
+}
+
+/* ---- Select ---- */
+:root {
+  --el-select-border-color-hover: #6366F1;
+  --el-select-input-focus-border-color: #6366F1;
+}
+
+/* ============================================================
+   Global Page Background (Light)
+   ============================================================ */
 html, body, #app {
   height: 100%;
+  margin: 0;
+  padding: 0;
   font-family: var(--baas-font-family);
   font-size: var(--baas-font-size-base);
-  color: #1e293b;
-  background: var(--baas-content-bg);
+  line-height: var(--baas-line-height);
+  color: var(--baas-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  letter-spacing: var(--baas-letter-spacing);
   scroll-behavior: smooth;
 }
 
+body {
+  background: #F8FAFC;
+  min-height: 100vh;
+}
+
+/* ===== Subtle Background Mesh ===== */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: radial-gradient(ellipse 600px 400px at 20% 10%, rgba(99, 102, 241, 0.03) 0%, transparent 70%),
+                    radial-gradient(ellipse 400px 300px at 80% 90%, rgba(6, 182, 212, 0.02) 0%, transparent 70%);
+}
+
+/* ============================================================
+   Links
+   ============================================================ */
 a {
   color: var(--baas-primary);
   text-decoration: none;
@@ -93,24 +265,45 @@ a:hover {
   color: var(--baas-primary-hover);
 }
 
-/* ===== Focus ===== */
+/* ============================================================
+   Focus States
+   ============================================================ */
 :focus-visible {
   outline: 2px solid var(--baas-primary);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
-code {
-  padding: 2px 6px;
-  font-family: 'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', Menlo, Courier, monospace;
-  font-size: 12px;
-  background: var(--baas-code-bg);
-  border-radius: 4px;
-  color: var(--baas-code-color);
+/* ============================================================
+   Selection
+   ============================================================ */
+::selection {
+  background: rgba(99, 102, 241, 0.15);
+  color: #0F172A;
 }
 
-/* ===== Scrollbar ===== */
+/* ============================================================
+   Code
+   ============================================================ */
+code {
+  padding: 2px 8px;
+  font-family: var(--baas-code-font);
+  font-size: 12px;
+  font-weight: 500;
+  background: #F1F5F9;
+  border-radius: 6px;
+  color: #6366F1;
+}
 
+pre {
+  font-family: var(--baas-code-font);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* ============================================================
+   Scrollbar
+   ============================================================ */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -121,19 +314,20 @@ code {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c1c1c1;
+  background: #CBD5E1;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a0a0a0;
+  background: #94A3B8;
 }
 
-/* ===== Page transitions ===== */
-
+/* ============================================================
+   Page Transitions
+   ============================================================ */
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .fade-enter-from,
@@ -141,43 +335,352 @@ code {
   opacity: 0;
 }
 
-/* ===== Utility ===== */
-
-.text-muted {
-  color: #8c8c8c;
+.slide-fade-enter-active {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.text-sm {
+.slide-fade-leave-active {
+  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.slide-fade-enter-from {
+  transform: translateY(8px);
+  opacity: 0;
+}
+
+.slide-fade-leave-to {
+  opacity: 0;
+}
+
+/* ============================================================
+   Glassmorphism Utility Classes (Light)
+   ============================================================ */
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: var(--glass-border);
+  border-radius: var(--glass-radius);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass-light {
+  background: var(--glass-bg-light);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: var(--glass-border);
+  border-radius: var(--glass-radius);
+  box-shadow: var(--glass-shadow-sm);
+}
+
+.glass-heavy {
+  background: var(--glass-bg-heavy);
+  backdrop-filter: var(--glass-blur-lg);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
+  border: var(--glass-border-strong);
+  border-radius: var(--glass-radius);
+  box-shadow: var(--glass-shadow-lg);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.70);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: var(--glass-border);
+  border-radius: var(--glass-radius-lg);
+  box-shadow: var(--glass-shadow);
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glass-card:hover {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(0, 0, 0, 0.10);
+  box-shadow: var(--glass-shadow-lg);
+}
+
+/* ============================================================
+   Utility Classes
+   ============================================================ */
+.text-muted { color: var(--baas-text-muted); }
+.text-secondary { color: var(--baas-text-secondary); }
+.text-sm { font-size: var(--baas-font-size-sm); }
+.text-xs { font-size: var(--baas-font-size-xs); }
+.text-lg { font-size: var(--baas-font-size-lg); }
+.text-mono { font-family: var(--baas-code-font); }
+.font-bold { font-weight: var(--baas-font-weight-bold); }
+
+.mt-1 { margin-top: var(--baas-space-1); }
+.mt-2 { margin-top: var(--baas-space-2); }
+.mt-3 { margin-top: var(--baas-space-3); }
+.mt-4 { margin-top: var(--baas-space-4); }
+.mt-6 { margin-top: var(--baas-space-6); }
+.p-4 { padding: var(--baas-space-4); }
+
+.mb-1 { margin-bottom: var(--baas-space-1); }
+.mb-2 { margin-bottom: var(--baas-space-2); }
+.mb-3 { margin-bottom: var(--baas-space-3); }
+.mb-4 { margin-bottom: var(--baas-space-4); }
+.mb-6 { margin-bottom: var(--baas-space-6); }
+
+.flex { display: flex; }
+.justify-between { justify-content: space-between; }
+.flex-between { display: flex; align-items: center; justify-content: space-between; }
+.flex-center { display: flex; align-items: center; }
+.flex-col { display: flex; flex-direction: column; }
+.flex-1 { flex: 1; }
+
+.gap-1 { gap: var(--baas-space-1); }
+.gap-2 { gap: var(--baas-space-2); }
+.gap-3 { gap: var(--baas-space-3); }
+.gap-4 { gap: var(--baas-space-4); }
+.gap-6 { gap: var(--baas-space-6); }
+
+/* ============================================================
+   Badge
+   ============================================================ */
+.baas-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
   font-size: 12px;
+  font-weight: 500;
+  border-radius: 100px;
+  line-height: 1.5;
 }
 
-.mt-sm { margin-top: var(--baas-space-sm); }
-.mt-md { margin-top: var(--baas-space-md); }
-.mt-lg { margin-top: var(--baas-space-lg); }
-.mb-sm { margin-bottom: var(--baas-space-sm); }
-.mb-md { margin-bottom: var(--baas-space-md); }
-.mb-lg { margin-bottom: var(--baas-space-lg); }
+.baas-badge--success { background: #ECFDF5; color: #065F46; }
+.baas-badge--warning { background: #FFFBEB; color: #92400E; }
+.baas-badge--danger { background: #FEF2F2; color: #991B1B; }
+.baas-badge--info { background: #EEF2FF; color: #3730A3; }
 
-.flex-between {
+/* ============================================================
+   Page Header
+   ============================================================ */
+.baas-page-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  margin-bottom: 24px;
 }
 
-.flex-center {
+.baas-page-title {
+  font-size: var(--baas-font-size-xxl);
+  font-weight: var(--baas-font-weight-bold);
+  letter-spacing: -0.02em;
+  color: var(--baas-text-primary);
+  line-height: 1.3;
+}
+
+.baas-page-subtitle {
+  font-size: var(--baas-font-size-base);
+  color: var(--baas-text-muted);
+  margin-top: 4px;
+}
+
+/* ============================================================
+   Unified Page Layout (system admin pages)
+   ============================================================ */
+.page-container {
+  padding: 12px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-container .page-header {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+  flex-shrink: 0;
 }
 
-/* ===== Tabular numbers for data displays ===== */
+.page-container .page-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.page-container .page-footer {
+  flex-shrink: 0;
+  margin-top: 12px;
+}
+
+.page-container .el-table {
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.page-container .el-table::before {
+  display: none;
+}
+
+/* ============================================================
+   Data Table
+   ============================================================ */
 .el-table {
+  background: transparent !important;
+  border-radius: var(--glass-radius-lg) !important;
+  overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
 
-/* ===== Page heading refinement ===== */
-.page-header-title {
-  font-size: var(--baas-font-size-xl);
-  font-weight: var(--baas-font-weight-bold);
-  letter-spacing: -0.3px;
-  color: #0f172a;
+.el-table th.el-table__cell {
+  font-weight: 600 !important;
+  font-size: 11px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.el-table::before {
+  display: none;
+}
+
+/* ============================================================
+   Element Plus Component Overrides
+   ============================================================ */
+
+/* ---- Button primary ---- */
+.el-button--primary {
+  --el-button-bg-color: #6366F1;
+  --el-button-border-color: #6366F1;
+  --el-button-hover-bg-color: #4F46E5;
+  --el-button-hover-border-color: #4F46E5;
+  --el-button-active-bg-color: #4338CA;
+  --el-button-active-border-color: #4338CA;
+}
+
+/* ---- Dialog ---- */
+.el-dialog {
+  border-radius: 12px !important;
+  border: 1px solid #E2E8F0 !important;
+}
+
+.el-dialog__header {
+  border-bottom: 1px solid #F1F5F9;
+  padding: 20px 24px 16px;
+}
+
+.el-dialog__title {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.el-dialog__body { padding: 20px 24px; }
+.el-dialog__footer { padding: 12px 24px 20px; border-top: 1px solid #F1F5F9; }
+
+/* ---- Dropdown menu ---- */
+.el-dropdown-menu {
+  border-radius: 8px !important;
+  border: 1px solid #E2E8F0 !important;
+  padding: 6px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.04) !important;
+}
+
+.el-dropdown-menu__item {
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 7px 12px;
+}
+
+.el-dropdown-menu__item:hover {
+  background: #EEF2FF !important;
+  color: #6366F1 !important;
+}
+
+/* ---- Message box ---- */
+.el-message-box {
+  border-radius: 12px !important;
+  border: 1px solid #E2E8F0 !important;
+}
+
+/* ---- Notification ---- */
+.el-notification {
+  border-radius: 10px !important;
+  border: 1px solid #E2E8F0 !important;
+}
+
+/* ---- Input focus ---- */
+.el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.10), 0 0 0 1px #6366F1 !important;
+}
+
+/* ---- Card ---- */
+.el-card {
+  border-radius: 10px !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.03) !important;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease !important;
+}
+
+.el-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.04) !important;
+}
+
+/* ---- Tag ---- */
+.el-tag {
+  --el-tag-border-radius: 6px;
+}
+
+.el-tag.el-tag--success {
+  --el-tag-bg-color: #ECFDF5;
+  --el-tag-text-color: #065F46;
+  --el-tag-border-color: #D1FAE5;
+}
+
+.el-tag.el-tag--danger {
+  --el-tag-bg-color: #FEF2F2;
+  --el-tag-text-color: #991B1B;
+  --el-tag-border-color: #FEE2E2;
+}
+
+.el-tag.el-tag--warning {
+  --el-tag-bg-color: #FFFBEB;
+  --el-tag-text-color: #92400E;
+  --el-tag-border-color: #FEF3C7;
+}
+
+.el-tag.el-tag--info {
+  --el-tag-bg-color: #EEF2FF;
+  --el-tag-text-color: #3730A3;
+  --el-tag-border-color: #E0E7FF;
+}
+
+/* ---- Empty state ---- */
+.el-empty__description p {
+  color: #94A3B8 !important;
+}
+
+/* ---- Pagination ---- */
+.el-pagination button:hover { color: #6366F1; }
+.el-pager li.active { color: #6366F1; font-weight: 600; }
+.el-pager li { color: #64748B; }
+
+/* ---- Switch ---- */
+.el-switch.is-checked .el-switch__core {
+  border-color: #6366F1;
+  background-color: #6366F1;
+}
+
+/* ---- Form label ---- */
+.el-form-item__label {
+  font-weight: 500;
+  color: #334155 !important;
+}
+
+/* ---- Tabs ---- */
+.el-tabs__header {
+  border-bottom: 1px solid #F1F5F9 !important;
+}
+
+.el-tabs__item {
+  color: #64748B !important;
+}
+
+.el-tabs__item.is-active {
+  color: #6366F1 !important;
+  font-weight: 600;
+}
+
+.el-tabs__active-bar {
+  background-color: #6366F1 !important;
 }
