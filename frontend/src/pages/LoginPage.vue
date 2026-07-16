@@ -121,7 +121,7 @@ async function handleLogin() {
           <p>请输入您的账号信息</p>
         </div>
 
-        <el-form class="login-form" @submit.prevent="handleLogin">
+        <el-form class="login-form" action="#" @submit.prevent="handleLogin">
           <el-form-item>
             <el-input
               v-model="form.username"
