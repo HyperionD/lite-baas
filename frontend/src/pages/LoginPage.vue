@@ -125,6 +125,8 @@ async function handleLogin() {
           <el-form-item>
             <el-input
               v-model="form.username"
+              name="username"
+              autocomplete="username"
               placeholder="用户名"
               size="large"
               :prefix-icon="User"
@@ -133,7 +135,9 @@ async function handleLogin() {
           <el-form-item>
             <el-input
               v-model="form.password"
+              name="password"
               type="password"
+              autocomplete="current-password"
               placeholder="密码"
               size="large"
               :prefix-icon="Lock"
