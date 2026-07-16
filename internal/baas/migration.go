@@ -48,6 +48,17 @@ func Migrate(db *sql.DB) error {
 			"create indexes",
 			`CREATE INDEX IF NOT EXISTS idx_fields_collection_id ON fields(collection_id);`,
 		},
+		{
+			"create announcements",
+			`CREATE TABLE IF NOT EXISTS announcements (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				title TEXT NOT NULL,
+				content TEXT NOT NULL DEFAULT '',
+				status TEXT NOT NULL DEFAULT 'draft',
+				created_at DATETIME DEFAULT (datetime('now')),
+				updated_at DATETIME DEFAULT (datetime('now'))
+			)`,
+		},
 	}
 
 	for _, m := range migrations {
