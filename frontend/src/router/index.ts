@@ -3,7 +3,8 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    { path: '/', redirect: '/collections' },
+    { path: '/', redirect: '/home' },
+    { path: '/home', name: 'home', component: () => import('../pages/HomePage.vue'), meta: { requiresAuth: true } },
     { path: '/login', name: 'login', component: () => import('../pages/LoginPage.vue'), meta: { guest: true } },
     { path: '/collections', name: 'collections', component: () => import('../pages/CollectionManagement.vue'), meta: { requiresAuth: true } },
     { path: '/users', name: 'users', component: () => import('../pages/UserList.vue'), meta: { requiresAuth: true } },
@@ -12,6 +13,7 @@ const router = createRouter({
     { path: '/menus', name: 'menus', component: () => import('../pages/MenuManagement.vue'), meta: { requiresAuth: true } },
     { path: '/pages', name: 'page-list', component: () => import('../pages/PageList.vue'), meta: { requiresAuth: true } },
     { path: '/datasources', name: 'datasources', component: () => import('../pages/DataSourceManagement.vue'), meta: { requiresAuth: true } },
+    { path: '/announcements', name: 'announcements', component: () => import('../pages/AnnouncementList.vue'), meta: { requiresAuth: true } },
     { path: '/pages/:pageId/builder', name: 'page-builder', component: () => import('../pages/PageBuilder.vue'), meta: { requiresAuth: true } },
     { path: '/app/:page_slug', name: 'app-page', component: () => import('../pages/AppPage.vue'), meta: { requiresAuth: true } },
     { path: '/workflows', name: 'workflow-list', component: () => import('../pages/WorkflowList.vue'), meta: { requiresAuth: true } },

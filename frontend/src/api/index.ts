@@ -330,6 +330,24 @@ export function deleteDataSource(id: number) {
 export function testDataSource(id: number) {
   return api.post(`/datasources/${id}/test`).then(r => r.data)
 }
+// ==================== 公告管理 ====================
+export function listAnnouncements(params?: Record<string, any>) {
+  return api.get('/announcements', { params }).then(r => r.data)
+}
+export function createAnnouncement(data: Record<string, any>) {
+  return api.post('/announcements', data).then(r => r.data)
+}
+export function updateAnnouncement(id: number, data: Record<string, any>) {
+  return api.put(`/announcements/${id}`, data).then(r => r.data)
+}
+export function deleteAnnouncement(id: number) {
+  return api.delete(`/announcements/${id}`)
+}
+export function getLatestAnnouncements(limit = 5) {
+  return api.get('/announcements/latest', { params: { limit } }).then(r => r.data)
+}
+
+// ==================== 数据源管理 ====================
 export function listDataSourceTables(id: number) {
   return api.get(`/datasources/${id}/tables`).then(r => r.data)
 }
