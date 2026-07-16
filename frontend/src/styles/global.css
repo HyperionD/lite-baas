@@ -519,7 +519,7 @@ pre {
    ============================================================ */
 .el-table {
   background: transparent !important;
-  border-radius: var(--glass-radius-lg) !important;
+  border-radius: 6px;
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
@@ -683,4 +683,56 @@ pre {
 
 .el-tabs__active-bar {
   background-color: #6366F1 !important;
+}
+
+/* ============================================================
+   Select Overrides (Element Plus 2.x)
+   ============================================================ */
+
+/* 下拉面板 */
+.el-select__popper.el-popper {
+  border: 1px solid #E2E8F0 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06), 0 12px 40px rgba(0, 0, 0, 0.04) !important;
+  background: rgba(255, 255, 255, 0.98) !important;
+  backdrop-filter: blur(12px) !important;
+}
+
+.el-select-dropdown {
+  border-radius: 10px !important;
+}
+
+.el-select-dropdown__list {
+  padding: 4px !important;
+}
+
+/* 下拉选项 */
+.el-select-dropdown__item {
+  border-radius: 8px !important;
+  padding: 0 12px !important;
+  margin: 0 0 2px !important;
+  font-size: 13px !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  transition: background 0.15s ease !important;
+}
+
+.el-select-dropdown__item.is-hovering {
+  background: #EEF2FF !important;
+}
+
+.el-select-dropdown__item:hover {
+  background: #EEF2FF !important;
+}
+
+.el-select-dropdown__item.is-selected {
+  color: #6366F1 !important;
+  font-weight: 600 !important;
+}
+
+/* 空状态 */
+.el-select-dropdown__empty {
+  padding: 16px !important;
+  font-size: 13px !important;
+  color: #94A3B8 !important;
 }
