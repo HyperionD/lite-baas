@@ -52,8 +52,15 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	// 生成 JWT
-	token, expiresIn, err := GenerateToken(user, h.cfg)
+	// 生成 JWT（勾选记住我时有效期 7 天）
+	const rememberMeHours = 24 * 7
+	var token string
+	var expiresIn int64
+	if req.RememberMe {
+		token, expiresIn, err = GenerateToken(user, h.cfg, rememberMeHours)
+	} else {
+		token, expiresIn, err = GenerateToken(user, h.cfg)
+	}
 	if err != nil {
 		httpresp.RespondError(c, appErr.Internal("令牌生成失败"))
 		return

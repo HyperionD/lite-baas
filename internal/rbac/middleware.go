@@ -115,13 +115,19 @@ func AuthMiddleware(userRepo *UserRepo, cfg *baas.Config) gin.HandlerFunc {
 }
 
 // GenerateToken 生成 JWT token。
-func GenerateToken(user *User, cfg *baas.Config) (string, int64, error) {
-	expireHours, _ := strconv.Atoi(cfg.JWTExpireHours)
-	if expireHours <= 0 {
-		expireHours = 24
+// 可传入自定义过期小时数（expireHours），否则从 cfg 读取。
+func GenerateToken(user *User, cfg *baas.Config, expireHours ...int) (string, int64, error) {
+	hours := 24
+	if len(expireHours) > 0 && expireHours[0] > 0 {
+		hours = expireHours[0]
+	} else {
+		h, _ := strconv.Atoi(cfg.JWTExpireHours)
+		if h > 0 {
+			hours = h
+		}
 	}
-	expiresAt := time.Now().Add(time.Duration(expireHours) * time.Hour)
-	expiresIn := int64(time.Duration(expireHours) * time.Hour / time.Second)
+	expiresAt := time.Now().Add(time.Duration(hours) * time.Hour)
+	expiresIn := int64(time.Duration(hours) * time.Hour / time.Second)
 
 	claims := jwt.MapClaims{
 		"sub":      strconv.FormatUint(uint64(user.ID), 10),

@@ -75,8 +75,9 @@ type UpdateUserReq struct {
 
 // LoginReq 登录请求。
 type LoginReq struct {
-	Username string `json:"username" binding:"required,min=1,max=64"`
-	Password string `json:"password" binding:"required,min=1,max=128"`
+	Username   string `json:"username" binding:"required,min=1,max=64"`
+	Password   string `json:"password" binding:"required,min=1,max=128"`
+	RememberMe bool   `json:"remember_me"`
 }
 
 // LoginResp 登录响应。

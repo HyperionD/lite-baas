@@ -11,6 +11,7 @@ const route = useRoute()
 const authStore = useAuthStore()
 
 const loading = ref(false)
+const rememberMe = ref(false)
 const form = reactive({
   username: '',
   password: '',
@@ -36,10 +37,10 @@ async function handleLogin() {
 
   loading.value = true
   try {
-    const loginResp = await login(form.username, form.password)
+    const loginResp = await login(form.username, form.password, rememberMe.value)
     const { token, user } = loginResp.data
 
-    authStore.setAuth(token, user)
+    authStore.setAuth(token, user, rememberMe.value)
 
     ElMessage.success(`欢迎回来，${user.display_name || user.username}`)
 
@@ -138,6 +139,9 @@ async function handleLogin() {
               :prefix-icon="Lock"
               show-password
             />
+          </el-form-item>
+          <el-form-item class="remember-row">
+            <el-checkbox v-model="rememberMe" size="large">记住我</el-checkbox>
           </el-form-item>
           <el-form-item>
             <el-button
@@ -329,6 +333,15 @@ async function handleLogin() {
 /* ---- 表单 ---- */
 .login-form {
   width: 100%;
+}
+
+.remember-row {
+  margin-bottom: 8px;
+}
+
+.remember-row :deep(.el-checkbox__label) {
+  color: #64748B;
+  font-size: 14px;
 }
 
 .login-btn {

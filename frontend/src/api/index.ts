@@ -2,21 +2,22 @@ import axios from 'axios'
 
 const api = axios.create({ baseURL: '/api/v1' })
 
-// 请求拦截器：注入 token
+// 请求拦截器：注入 token（依次检查 localStorage 和 sessionStorage）
 api.interceptors.request.use(config => {
-  const token = localStorage.getItem('token')
+  const token = localStorage.getItem('token') || sessionStorage.getItem('token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
 })
 
-// 响应拦截器：处理 401 跳转登录
+// 响应拦截器：处理 401 跳转登录（同时清理两个存储）
 api.interceptors.response.use(
   response => response,
   error => {
     if (error.response?.status === 401) {
       localStorage.removeItem('token')
+      sessionStorage.removeItem('token')
       if (window.location.hash !== '#/login') {
         window.location.hash = '#/login'
       }
@@ -86,8 +87,8 @@ export function deleteData(collectionSlug: string, id: number) {
 
 // ==================== 认证 ====================
 
-export function login(username: string, password: string) {
-  return api.post('/auth/login', { username, password }).then(r => r.data)
+export function login(username: string, password: string, rememberMe = false) {
+  return api.post('/auth/login', { username, password, remember_me: rememberMe }).then(r => r.data)
 }
 
 export function register(data: { username: string; password: string; email?: string; display_name?: string }) {
