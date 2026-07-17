@@ -125,3 +125,25 @@ func (r *RoleRepo) loadOrg(orgID uint) (*Organization, error) {
 	}
 	return o, nil
 }
+
+// FindAllRoles 获取所有角色（不分组织，用于分配时下拉选择）。
+func (r *RoleRepo) FindAllRoles() ([]Role, error) {
+	rows, err := r.db.Query("SELECT id, name, slug, description, is_system, organization_id, created_at, updated_at FROM " + TableRoles + " ORDER BY is_system DESC, name ASC")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var roles []Role
+	for rows.Next() {
+		var role Role
+		if err := rows.Scan(&role.ID, &role.Name, &role.Slug, &role.Description, &role.IsSystem, &role.OrganizationID, &role.CreatedAt, &role.UpdatedAt); err != nil {
+			return nil, err
+		}
+		roles = append(roles, role)
+	}
+	if roles == nil {
+		roles = []Role{}
+	}
+	return roles, rows.Err()
+}
