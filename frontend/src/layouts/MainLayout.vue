@@ -185,7 +185,7 @@ function handleLogout() {
         <!-- 动态菜单（从 API 加载，已按权限过滤） -->
         <template v-for="menu in dynamicMenus" :key="'dyn-' + menu.id">
           <!-- 分组标题 -->
-          <div v-if="menu.is_header" v-show="!collapsed" class="nav-group-label">
+          <div v-if="menu.is_header && menu.children && menu.children.length > 0" v-show="!collapsed" class="nav-group-label">
             <span class="nav-group-dot" />
             {{ menu.name }}
           </div>
