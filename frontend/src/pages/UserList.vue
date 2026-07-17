@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
-import { listUsers, createUser, updateUser, deleteUser } from '../api'
+import { listUsers, createUser, updateUser, deleteUser, listRoles, getUserRoles, setUserRoles } from '../api'
 
 const loading = ref(false)
 const users = ref<any[]>([])
@@ -17,6 +17,17 @@ const editingUser = ref<any>(null)
 const form = ref({
   username: '', password: '', email: '', display_name: '', organization_id: null as number | null,
 })
+
+// 角色选择
+const allRoles = ref<any[]>([])
+const selectedRoleIds = ref<number[]>([])
+
+async function fetchAllRoles() {
+  try {
+    const resp = await listRoles()
+    allRoles.value = resp.data || []
+  } catch { allRoles.value = [] }
+}
 
 async function fetchUsers() {
   loading.value = true
@@ -35,6 +46,8 @@ function openCreate() {
   dialogTitle.value = '创建用户'
   editingUser.value = null
   form.value = { username: '', password: '', email: '', display_name: '', organization_id: null }
+  selectedRoleIds.value = []
+  fetchAllRoles()
   dialogVisible.value = true
 }
 
@@ -48,6 +61,13 @@ function openEdit(user: any) {
     display_name: user.display_name || '',
     organization_id: user.organization_id || null,
   }
+  fetchAllRoles()
+  // 加载用户角色
+  getUserRoles(user.id).then(resp => {
+    selectedRoleIds.value = (resp.data || []).map((r: any) => r.id)
+  }).catch(() => {
+    selectedRoleIds.value = []
+  })
   dialogVisible.value = true
 }
 
@@ -60,9 +80,11 @@ async function handleSave() {
       if (form.value.password) data.password = form.value.password
       if (form.value.organization_id !== editingUser.value.organization_id) data.organization_id = form.value.organization_id
       await updateUser(editingUser.value.id, data)
+      await setUserRoles(editingUser.value.id, selectedRoleIds.value)
       ElMessage.success('用户更新成功')
     } else {
-      await createUser(form.value as any)
+      const resp = await createUser(form.value as any)
+      await setUserRoles(resp.data.id, selectedRoleIds.value)
       ElMessage.success('用户创建成功')
     }
     dialogVisible.value = false
@@ -155,6 +177,11 @@ onMounted(fetchUsers)
         </el-form-item>
         <el-form-item label="邮箱">
           <el-input v-model="form.email" maxlength="128" />
+        </el-form-item>
+        <el-form-item label="角色">
+          <el-select v-model="selectedRoleIds" multiple style="width:100%" placeholder="选择角色（多选）">
+            <el-option v-for="role in allRoles" :key="role.id" :label="role.name" :value="role.id" />
+          </el-select>
         </el-form-item>
       </el-form>
       <template #footer>
