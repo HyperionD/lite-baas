@@ -52,6 +52,14 @@ func Migrate(db *sql.DB) error {
 			"drop legacy page_components",
 			`DROP TABLE IF EXISTS page_components`,
 		},
+		{
+			"add menu is_header column",
+			`ALTER TABLE menus ADD COLUMN is_header INTEGER DEFAULT 0`,
+		},
+		{
+			"add menu permission_code column",
+			`ALTER TABLE menus ADD COLUMN permission_code TEXT`,
+		},
 	}
 
 	for _, m := range migrations {

@@ -51,6 +51,7 @@ type User struct {
 	OrganizationID *uint         `json:"organization_id"`
 	Organization   *Organization `json:"organization,omitempty"`
 	Status         string        `json:"status"` // active / disabled
+	Roles          []Role        `json:"roles,omitempty"`
 	CreatedAt      time.Time     `json:"created_at"`
 	UpdatedAt      time.Time     `json:"updated_at"`
 }
@@ -117,4 +118,41 @@ type UpdateRoleReq struct {
 	Name        *string `json:"name" binding:"omitempty,min=1,max=128"`
 	Slug        *string `json:"slug" binding:"omitempty,min=1,max=128"`
 	Description *string `json:"description" binding:"omitempty,max=2000"`
+}
+
+// ============================================================
+// 权限模型
+// ============================================================
+
+// Permission 权限字典（系统预置 / 自定义）。
+type Permission struct {
+	ID          uint      `json:"id"`
+	Code        string    `json:"code"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	Module      string    `json:"module"`
+	IsSystem    bool      `json:"is_system"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// UserRole 用户-角色关联。
+type UserRole struct {
+	UserID uint `json:"user_id"`
+	RoleID uint `json:"role_id"`
+}
+
+// RolePermission 角色-模块级权限关联。
+type RolePermission struct {
+	RoleID         uint   `json:"role_id"`
+	PermissionCode string `json:"permission_code"`
+}
+
+// ObjectPermission 角色-对象级权限。
+type ObjectPermission struct {
+	ID               uint      `json:"id"`
+	RoleID           uint      `json:"role_id"`
+	ObjectType       string    `json:"object_type"`
+	ObjectIdentifier string    `json:"object_identifier"`
+	Action           string    `json:"action"`
+	CreatedAt        time.Time `json:"created_at"`
 }

@@ -61,6 +61,9 @@ type Menu struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
+	IsHeader       bool      `json:"is_header"`
+	PermissionCode string    `json:"permission_code,omitempty"`
+
 	Children []Menu `json:"children,omitempty"` // 仅运行时构建树
 }
 
