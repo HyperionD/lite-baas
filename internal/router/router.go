@@ -20,19 +20,20 @@ type Handlers struct {
 	Field        *baas.FieldHandler
 	Data         *baas.DataHandler
 	DataSource   *datasource.DataSourceHandler
-	Auth        *rbac.AuthHandler
-	User        *rbac.UserHandler
-	Role        *rbac.RoleHandler
-	Org         *rbac.OrgHandler
-	Page        *appdev.PageHandler
-	Menu        *appdev.MenuHandler
-	Workflow    *workflow.WorkflowHandler
-	License     *baas.LicenseHandler
+	Auth         *rbac.AuthHandler
+	User         *rbac.UserHandler
+	Role         *rbac.RoleHandler
+	Org          *rbac.OrgHandler
+	Page         *appdev.PageHandler
+	Menu         *appdev.MenuHandler
+	Workflow     *workflow.WorkflowHandler
+	License      *baas.LicenseHandler
 	Announcement *baas.AnnouncementHandler
+	Permission   *rbac.PermissionHandler
 }
 
 // Setup 创建 Gin 引擎，注册中间件和路由。
-func Setup(h *Handlers, cfg *baas.Config, userRepo *rbac.UserRepo) *gin.Engine {
+func Setup(h *Handlers, cfg *baas.Config, userRepo *rbac.UserRepo, permRepo *rbac.PermissionRepo) *gin.Engine {
 	r := gin.New()
 
 	r.Use(gin.Recovery())
@@ -52,7 +53,7 @@ func Setup(h *Handlers, cfg *baas.Config, userRepo *rbac.UserRepo) *gin.Engine {
 		}
 
 		authed := v1.Group("")
-		authed.Use(rbac.AuthMiddleware(userRepo, cfg))
+		authed.Use(rbac.AuthMiddleware(userRepo, permRepo, cfg))
 		{
 			authed.GET("/auth/me", h.Auth.Me)
 			authed.POST("/auth/refresh", h.Auth.RefreshToken)
@@ -61,20 +62,20 @@ func Setup(h *Handlers, cfg *baas.Config, userRepo *rbac.UserRepo) *gin.Engine {
 		}
 
 		appAPI := v1.Group("/app")
-		appAPI.Use(rbac.AuthMiddleware(userRepo, cfg))
+		appAPI.Use(rbac.AuthMiddleware(userRepo, permRepo, cfg))
 		{
 			appAPI.GET("/pages/:page_slug", h.Page.GetForRender)
 			appAPI.GET("/pages/:page_slug/preview", h.Page.Preview)
 		}
 
 		data := v1.Group("/data/:collection_slug")
-		data.Use(rbac.AuthMiddleware(userRepo, cfg))
+		data.Use(rbac.AuthMiddleware(userRepo, permRepo, cfg))
 		{
-			data.GET("", h.Data.List)
-			data.POST("", h.Data.Create)
-			data.GET("/:id", h.Data.Get)
-			data.PUT("/:id", h.Data.Update)
-			data.DELETE("/:id", h.Data.Delete)
+			data.GET("", rbac.RequireDataPermission(permRepo, "read"), h.Data.List)
+			data.POST("", rbac.RequireDataPermission(permRepo, "write"), h.Data.Create)
+			data.GET("/:id", rbac.RequireDataPermission(permRepo, "read"), h.Data.Get)
+			data.PUT("/:id", rbac.RequireDataPermission(permRepo, "write"), h.Data.Update)
+			data.DELETE("/:id", rbac.RequireDataPermission(permRepo, "write"), h.Data.Delete)
 		}
 	}
 

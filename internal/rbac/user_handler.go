@@ -14,13 +14,15 @@ import (
 
 // UserHandler 用户管理的 HTTP 处理器。
 type UserHandler struct {
-	userRepo *UserRepo
+	userRepo     *UserRepo
+	userRoleRepo *UserRoleRepo
 }
 
 // NewUserHandler 创建 UserHandler 实例。
-func NewUserHandler(userRepo *UserRepo) *UserHandler {
+func NewUserHandler(userRepo *UserRepo, userRoleRepo *UserRoleRepo) *UserHandler {
 	return &UserHandler{
-		userRepo: userRepo,
+		userRepo:     userRepo,
+		userRoleRepo: userRoleRepo,
 	}
 }
 
@@ -176,4 +178,43 @@ func (h *UserHandler) Delete(c *gin.Context) {
 		return
 	}
 	httpresp.NoContent(c)
+}
+
+// SetRoles 设置用户角色 PUT /api/v1/users/:uid/roles
+func (h *UserHandler) SetRoles(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("uid"), 10, 64)
+	if err != nil {
+		httpresp.RespondError(c, err)
+		return
+	}
+
+	var req struct {
+		RoleIDs []uint `json:"role_ids"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpresp.RespondError(c, err)
+		return
+	}
+
+	if err := h.userRoleRepo.SetUserRoles(uint(id), req.RoleIDs); err != nil {
+		httpresp.RespondError(c, appErr.Internal("设置用户角色失败"))
+		return
+	}
+	httpresp.Success(c, req.RoleIDs)
+}
+
+// GetRoles 获取用户角色 GET /api/v1/users/:uid/roles
+func (h *UserHandler) GetRoles(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("uid"), 10, 64)
+	if err != nil {
+		httpresp.RespondError(c, err)
+		return
+	}
+
+	roles, err := h.userRoleRepo.GetUserRolesWithDetails(uint(id))
+	if err != nil {
+		httpresp.RespondError(c, appErr.Internal("获取用户角色失败"))
+		return
+	}
+	httpresp.Success(c, roles)
 }

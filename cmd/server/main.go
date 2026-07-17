@@ -57,10 +57,13 @@ func main() {
 	userRepo := rbac.NewUserRepo(db)
 	roleRepo := rbac.NewRoleRepo(db)
 	orgRepo := rbac.NewOrgRepo(db)
-	authH := rbac.NewAuthHandler(userRepo, cfg)
-	userH := rbac.NewUserHandler(userRepo)
+	permRepo := rbac.NewPermissionRepo(db)
+	userRoleRepo := rbac.NewUserRoleRepo(db)
+	authH := rbac.NewAuthHandler(userRepo, permRepo, cfg)
+	userH := rbac.NewUserHandler(userRepo, userRoleRepo)
 	roleH := rbac.NewRoleHandler(roleRepo)
 	orgH := rbac.NewOrgHandler(orgRepo)
+	permH := rbac.NewPermissionHandler(permRepo, roleRepo)
 
 	// appdev（页面构建/菜单）
 	pageRepo := appdev.NewPageRepo(db)
@@ -85,8 +88,10 @@ func main() {
 		Collection: collectionH, Field: fieldH, Data: dataH,
 		DataSource: dsHandler,
 		Auth: authH, User: userH, Role: roleH, Org: orgH,
-		Page: pageH, Menu: menuH, Workflow: workflowH, License: licenseH, Announcement: announcementH,
-	}, cfg, userRepo)
+		Page: pageH, Menu: menuH, Workflow: workflowH,
+		License: licenseH, Announcement: announcementH,
+		Permission: permH,
+	}, cfg, userRepo, permRepo)
 	addr := ":" + cfg.Port
 	log.Printf("[main] lite-baas 服务启动在 %s", addr)
 	if err := r.Run(addr); err != nil {
