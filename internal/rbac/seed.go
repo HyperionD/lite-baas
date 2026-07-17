@@ -48,8 +48,11 @@ func Seed(db *sql.DB) {
 		return
 	}
 	if count > 0 {
-		// 已初始化，仅检查并补充权限（升级场景）
+		// 已初始化，补充升级场景的权限和角色
 		seedPermissionsIfEmpty(db)
+		seedAdminRoleIfMissing(db)
+		seedAdminUserRoleIfMissing(db)
+		seedSystemMenusIfEmpty(db)
 		return
 	}
 
@@ -88,7 +91,7 @@ func Seed(db *sql.DB) {
 	}
 
 	// 预置系统菜单（仅当 menus 表为空时）
-	seedSystemMenus(db)
+	seedSystemMenusIfEmpty(db)
 
 	log.Println("[database] 种子数据初始化完成")
 }
@@ -137,6 +140,45 @@ func seedAdminPermissions(db *sql.DB, roleID int64) {
 	}
 }
 
+// seedAdminRoleIfMissing 检查并创建 admin 角色（升级场景）。
+func seedAdminRoleIfMissing(db *sql.DB) {
+	var roleID int64
+	err := db.QueryRow("SELECT id FROM "+TableRoles+" WHERE slug = 'admin'").Scan(&roleID)
+	if err == nil {
+		// 角色已存在，补充所有权限
+		seedAdminPermissions(db, roleID)
+		return
+	}
+	// 角色不存在，创建
+	roleID = seedAdminRole(db)
+	if roleID > 0 {
+		seedAdminPermissions(db, roleID)
+	}
+}
+
+// seedAdminUserRoleIfMissing 检查并将 admin 用户关联到 admin 角色（升级场景）。
+func seedAdminUserRoleIfMissing(db *sql.DB) {
+	// 查找 admin 用户
+	var userID uint64
+	err := db.QueryRow("SELECT id FROM "+TableUsers+" WHERE username = 'admin'").Scan(&userID)
+	if err != nil {
+		return // admin 用户不存在，不做处理
+	}
+
+	// 查找 admin 角色
+	var roleID uint64
+	err = db.QueryRow("SELECT id FROM "+TableRoles+" WHERE slug = 'admin'").Scan(&roleID)
+	if err != nil {
+		return // admin 角色不存在
+	}
+
+	// 关联用户和角色
+	_, err = db.Exec("INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)", userID, roleID)
+	if err != nil {
+		log.Printf("[database] admin 用户角色关联失败: %v", err)
+	}
+}
+
 // systemMenus 系统预置菜单列表
 var systemMenus = []struct {
 	Name           string
@@ -162,7 +204,7 @@ var systemMenus = []struct {
 	{"公告管理", "/announcements", "DataBoard", 20, 24, false, "announcement:read"},
 }
 
-func seedSystemMenus(db *sql.DB) {
+func seedSystemMenusIfEmpty(db *sql.DB) {
 	var count int
 	if err := db.QueryRow("SELECT COUNT(*) FROM menus").Scan(&count); err != nil {
 		log.Printf("[database] 检查菜单种子数据失败: %v", err)
