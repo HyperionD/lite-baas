@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
-import { listRoles, createRole, updateRole, deleteRole } from '../api'
+import { Plus, Lock } from '@element-plus/icons-vue'
+import { listRoles, createRole, updateRole, deleteRole, listPermissions, getRolePermissions, setRolePermissions, getRoleObjectPermissions, setRoleObjectPermissions, listCollections } from '../api'
 
 const loading = ref(false)
 const roles = ref<any[]>([])
@@ -11,7 +11,30 @@ const roles = ref<any[]>([])
 const dialogVisible = ref(false)
 const dialogTitle = ref('创建角色')
 const editingRole = ref<any>(null)
+const activeTab = ref('basic')
+const saving = ref(false)
+
+// 表单
 const form = ref({ name: '', slug: '', description: '' })
+
+// 权限数据
+const allPermissions = ref<any[]>([])
+const selectedCodes = ref<string[]>([])
+const collectionObjectPerms = ref<{ object_identifier: string; read: boolean; write: boolean }[]>([])
+const collections = ref<any[]>([])
+
+// 按模块分组
+const groupedPermissions = computed(() => {
+  const groups: Record<string, any[]> = {}
+  for (const p of allPermissions.value) {
+    if (!groups[p.module]) groups[p.module] = []
+    groups[p.module].push(p)
+  }
+  return groups
+})
+
+// 集合 write 已勾选时，忽略对象级权限
+const hasCollectionWrite = computed(() => selectedCodes.value.includes('collection:write'))
 
 async function fetchRoles() {
   loading.value = true
@@ -25,42 +48,139 @@ async function fetchRoles() {
   }
 }
 
-function openCreate() {
+async function fetchPermissions() {
+  try {
+    const resp = await listPermissions()
+    allPermissions.value = resp.data || []
+  } catch {
+    allPermissions.value = []
+  }
+}
+
+async function fetchCollections() {
+  try {
+    const resp = await listCollections()
+    collections.value = resp.data || []
+  } catch {
+    collections.value = []
+  }
+}
+
+async function openCreate() {
   dialogTitle.value = '创建角色'
   editingRole.value = null
+  activeTab.value = 'basic'
   form.value = { name: '', slug: '', description: '' }
+  selectedCodes.value = []
+  collectionObjectPerms.value = []
+  await fetchPermissions()
+  await fetchCollections()
   dialogVisible.value = true
 }
 
-function openEdit(role: any) {
+async function openEdit(role: any) {
   dialogTitle.value = '编辑角色'
   editingRole.value = role
+  activeTab.value = 'basic'
   form.value = {
     name: role.name,
     slug: role.slug,
     description: role.description || '',
   }
+  await fetchPermissions()
+  await fetchCollections()
+
+  // 加载角色权限
+  try {
+    const resp = await getRolePermissions(role.id)
+    selectedCodes.value = resp.data || []
+  } catch {
+    selectedCodes.value = []
+  }
+
+  // 加载集合对象级权限
+  try {
+    const resp = await getRoleObjectPermissions(role.id, 'collection')
+    const perms = resp.data || []
+    // 构建表格
+    const objMap: Record<string, { read: boolean; write: boolean }> = {}
+    for (const p of perms) {
+      if (!objMap[p.object_identifier]) objMap[p.object_identifier] = { read: false, write: false }
+      if (p.action === 'read') objMap[p.object_identifier].read = true
+      if (p.action === 'write') objMap[p.object_identifier].write = true
+    }
+    collectionObjectPerms.value = Object.entries(objMap).map(([id, v]) => ({
+      object_identifier: id,
+      read: v.read,
+      write: v.write,
+    }))
+  } catch {
+    collectionObjectPerms.value = []
+  }
+
   dialogVisible.value = true
 }
 
+function togglePermission(code: string) {
+  const idx = selectedCodes.value.indexOf(code)
+  if (idx >= 0) {
+    selectedCodes.value.splice(idx, 1)
+  } else {
+    selectedCodes.value.push(code)
+  }
+}
+
+function toggleObjectPerm(identifier: string, action: 'read' | 'write') {
+  const item = collectionObjectPerms.value.find(c => c.object_identifier === identifier)
+  if (item) {
+    if (action === 'read') item.read = !item.read
+    if (action === 'write') item.write = !item.write
+  }
+}
+
 async function handleSave() {
+  if (!form.value.name || !form.value.slug) {
+    ElMessage.warning('请填写角色名和标识')
+    return
+  }
+  saving.value = true
   try {
+    let roleId: number
     const data = {
       name: form.value.name,
       slug: form.value.slug,
       description: form.value.description,
     }
+
     if (editingRole.value) {
       await updateRole(editingRole.value.id, data)
-      ElMessage.success('角色更新成功')
+      roleId = editingRole.value.id
     } else {
-      await createRole(data)
-      ElMessage.success('角色创建成功')
+      const resp = await createRole(data)
+      roleId = resp.data.id
     }
+
+    // 保存模块级权限
+    await setRolePermissions(roleId, selectedCodes.value)
+
+    // 保存对象级权限（仅当 collection:write 未勾选时）
+    if (!hasCollectionWrite.value) {
+      const objPerms = collectionObjectPerms.value.flatMap(c => {
+        const perms: { object_identifier: string; action: string }[] = []
+        if (c.read) perms.push({ object_identifier: c.object_identifier, action: 'read' })
+        if (c.write) perms.push({ object_identifier: c.object_identifier, action: 'write' })
+        return perms
+      })
+      await setRoleObjectPermissions(roleId, 'collection', objPerms)
+    }
+
+    ElMessage.success(editingRole.value ? '角色更新成功' : '角色创建成功')
     dialogVisible.value = false
     fetchRoles()
   } catch (e: any) {
     ElMessage.error(e.response?.data?.error?.message || '操作失败')
+  } finally {
+    saving.value = false
   }
 }
 
@@ -97,44 +217,109 @@ onMounted(() => {
       </div>
 
       <el-table v-else v-loading="loading" :data="roles" stripe border style="width:100%">
-      <el-table-column prop="id" label="ID" width="70" />
-      <el-table-column prop="name" label="角色名" min-width="120" />
-      <el-table-column prop="slug" label="标识" min-width="100" />
-      <el-table-column prop="description" label="描述" min-width="200" />
-      <el-table-column label="系统" width="90">
-        <template #default="{ row }">
-          <el-tag v-if="row.is_system" type="info" size="small">系统</el-tag>
-          <el-tag v-else size="small">自定义</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="160" fixed="right">
-        <template #default="{ row }">
-          <el-button size="small" link @click="openEdit(row)">编辑</el-button>
-          <el-button size="small" type="danger" link @click="handleDelete(row)" :disabled="row.is_system">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column prop="name" label="角色名" min-width="120" />
+        <el-table-column prop="slug" label="标识" min-width="100" />
+        <el-table-column prop="description" label="描述" min-width="200" />
+        <el-table-column label="系统" width="90">
+          <template #default="{ row }">
+            <el-tag v-if="row.is_system" type="info" size="small">系统</el-tag>
+            <el-tag v-else size="small">自定义</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="160" fixed="right">
+          <template #default="{ row }">
+            <el-button size="small" link @click="openEdit(row)">编辑</el-button>
+            <el-button size="small" type="danger" link @click="handleDelete(row)" :disabled="row.is_system">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
 
-    <!-- 创建/编辑对话框 -->
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="480px" destroy-on-close>
-      <el-form label-width="80px">
-        <el-form-item label="角色名" required>
-          <el-input v-model="form.name" maxlength="128" placeholder="如：编辑者" />
-        </el-form-item>
-        <el-form-item label="标识" required>
-          <el-input v-model="form.slug" maxlength="128" placeholder="如：editor" />
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input v-model="form.description" type="textarea" maxlength="2000" :rows="2" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSave" :disabled="!form.name || !form.slug">
-          {{ editingRole ? '保存' : '创建' }}
-        </el-button>
-      </template>
-    </el-dialog>
+      <!-- 创建/编辑对话框 -->
+      <el-dialog v-model="dialogVisible" :title="dialogTitle" width="640px" destroy-on-close>
+        <el-tabs v-model="activeTab">
+          <el-tab-pane label="基本信息" name="basic">
+            <el-form label-width="80px" style="margin-top:12px">
+              <el-form-item label="角色名" required>
+                <el-input v-model="form.name" maxlength="128" placeholder="如：编辑者" />
+              </el-form-item>
+              <el-form-item label="标识" required>
+                <el-input v-model="form.slug" maxlength="128" placeholder="如：editor" :disabled="editingRole?.is_system" />
+              </el-form-item>
+              <el-form-item label="描述">
+                <el-input v-model="form.description" type="textarea" maxlength="2000" :rows="2" />
+              </el-form-item>
+            </el-form>
+          </el-tab-pane>
+
+          <el-tab-pane label="权限分配" name="permissions">
+            <div v-if="allPermissions.length === 0" class="empty-hint">暂无权限数据</div>
+            <div v-else style="max-height:400px;overflow-y:auto;padding:4px 0">
+              <!-- 模块级权限 -->
+              <div v-for="(perms, module) in groupedPermissions" :key="module" class="perm-group">
+                <div class="perm-group-title">{{ module }}</div>
+                <div class="perm-grid">
+                  <div v-for="p in perms" :key="p.code" class="perm-item">
+                    <el-checkbox
+                      :model-value="selectedCodes.includes(p.code)"
+                      @change="togglePermission(p.code)"
+                      :disabled="editingRole?.is_system"
+                    >
+                      {{ p.name }}
+                    </el-checkbox>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 集合对象级权限 -->
+              <el-collapse v-if="!hasCollectionWrite && collections.length > 0" style="margin-top:16px">
+                <el-collapse-item title="数据表级权限（按表细粒度控制）" name="object">
+                  <div class="object-perm-table">
+                    <div class="object-perm-header">
+                      <span class="obj-name">数据表</span>
+                      <span class="obj-action">读取</span>
+                      <span class="obj-action">写入</span>
+                    </div>
+                    <div v-for="col in collections" :key="col.id" class="object-perm-row">
+                      <span class="obj-name">{{ col.table_name || col.name }}</span>
+                      <span class="obj-action">
+                        <el-checkbox
+                          :model-value="(collectionObjectPerms.find(c => c.object_identifier === (col.slug || col.api_slug))?.read) || false"
+                          @change="toggleObjectPerm(col.slug || col.api_slug, 'read')"
+                          :disabled="editingRole?.is_system"
+                        />
+                      </span>
+                      <span class="obj-action">
+                        <el-checkbox
+                          :model-value="(collectionObjectPerms.find(c => c.object_identifier === (col.slug || col.api_slug))?.write) || false"
+                          @change="toggleObjectPerm(col.slug || col.api_slug, 'write')"
+                          :disabled="editingRole?.is_system"
+                        />
+                      </span>
+                    </div>
+                  </div>
+                </el-collapse-item>
+              </el-collapse>
+
+              <div v-if="hasCollectionWrite" class="perm-hint">
+                <el-tag size="small" type="success">「管理数据表」已勾选，自动拥有所有表的全部权限</el-tag>
+              </div>
+
+              <div v-if="editingRole?.is_system" class="perm-hint">
+                <el-icon :size="14"><Lock /></el-icon>
+                <span>系统预置角色权限不可修改</span>
+              </div>
+            </div>
+          </el-tab-pane>
+        </el-tabs>
+
+        <template #footer>
+          <el-button @click="dialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="handleSave" :loading="saving" :disabled="!form.name || !form.slug">
+            {{ editingRole ? '保存' : '创建' }}
+          </el-button>
+        </template>
+      </el-dialog>
     </div>
   </div>
 </template>
@@ -144,5 +329,84 @@ onMounted(() => {
   padding: 80px 0;
   display: flex;
   justify-content: center;
+}
+
+.empty-hint {
+  padding: 40px;
+  text-align: center;
+  color: #94A3B8;
+}
+
+.perm-group {
+  margin-bottom: 16px;
+}
+
+.perm-group-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6366F1;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.perm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 6px;
+}
+
+.perm-item {
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.perm-hint {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #94A3B8;
+  font-size: 12px;
+}
+
+.object-perm-table {
+  width: 100%;
+  font-size: 13px;
+}
+
+.object-perm-header {
+  display: flex;
+  align-items: center;
+  padding: 6px 8px;
+  background: #F8FAFC;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 12px;
+  color: #64748B;
+}
+
+.object-perm-row {
+  display: flex;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.object-perm-row:last-child {
+  border-bottom: none;
+}
+
+.obj-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.obj-action {
+  width: 60px;
+  text-align: center;
+  flex-shrink: 0;
 }
 </style>
