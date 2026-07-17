@@ -17,31 +17,12 @@ const collapsed = ref(false)
 
 const sidebarWidth = computed(() => collapsed.value ? '64px' : '240px')
 
-// 首页（置顶，无分类，永远在第一位）
+// 首页（置顶，永远第一位）
 const topMenuItems = [
   { path: '/home', icon: HomeFilled, title: '首页' },
 ]
 
-// 开发分类菜单
-const devMenuItems = [
-  { path: '/collections', icon: Collection, title: '数据表管理' },
-  { path: '/pages', icon: Document, title: '应用开发' },
-  { path: '/workflows', icon: Share, title: '流程管理' },
-  { path: '/workflow-instances', icon: Grid, title: '流程实例' },
-  { path: '/workflow-tasks', icon: Bell, title: '我的待办' },
-  { path: '/menus', icon: Menu, title: '菜单管理' },
-  { path: '/datasources', icon: Connection, title: '数据源管理' },
-]
-
-// 系统管理分类菜单
-const adminMenuItems = [
-  { path: '/users', icon: User, title: '用户管理' },
-  { path: '/roles', icon: Setting, title: '角色管理' },
-  { path: '/orgs', icon: DataBoard, title: '组织管理' },
-  { path: '/announcements', icon: DataBoard, title: '公告管理' },
-]
-
-// 动态菜单（从数据库获取，无分组标签）
+// 所有菜单（从 API 加载，已按权限过滤）
 const dynamicMenus = ref<any[]>([])
 const expandedMenus = ref<Record<number, boolean>>({})
 
@@ -79,8 +60,16 @@ function goPath(path: string, title?: string) {
 }
 
 function navigate(path: string) {
-  const item = [...topMenuItems, ...devMenuItems, ...adminMenuItems].find(i => i.path === path)
-  goPath(path, item?.title)
+  // 从动态菜单中查找标题
+  let title = ''
+  for (const menu of dynamicMenus.value) {
+    if (menu.path === path) { title = menu.name; break }
+    if (menu.children) {
+      const child = menu.children.find((c: any) => c.path === path)
+      if (child) { title = child.name; break }
+    }
+  }
+  goPath(path, title)
 }
 
 const iconMap: Record<string, any> = {
@@ -185,16 +174,24 @@ function handleLogout() {
 
       <!-- Navigation Menu -->
       <nav class="sidebar-nav">
-        <!-- 首页（置顶，无分组标签） -->
+        <!-- 首页（置顶，永远在第一位） -->
         <template v-for="item in topMenuItems" :key="'top-' + item.path">
           <div class="nav-item" :class="{ active: activeMenu === item.path }" @click="navigate(item.path)" :title="item.title">
             <component :is="item.icon" class="nav-icon" />
             <transition name="fade"><span v-show="!collapsed" class="nav-label">{{ item.title }}</span></transition>
           </div>
         </template>
-        <!-- 动态菜单（数据库驱动，无分组标签） -->
+
+        <!-- 动态菜单（从 API 加载，已按权限过滤） -->
         <template v-for="menu in dynamicMenus" :key="'dyn-' + menu.id">
+          <!-- 分组标题 -->
+          <div v-if="menu.is_header" v-show="!collapsed" class="nav-group-label">
+            <span class="nav-group-dot" />
+            {{ menu.name }}
+          </div>
+          <!-- 菜单项 -->
           <div
+            v-else
             class="nav-item"
             :class="{
               active: menu.path && activeMenu === menu.path,
@@ -228,37 +225,6 @@ function handleLogout() {
               </transition>
             </div>
           </template>
-        </template>
-
-        <!-- 开发 -->
-        <div v-show="!collapsed" class="nav-group-label">
-          <span class="nav-group-dot" />
-          开发
-        </div>
-        <template v-for="item in devMenuItems" :key="'dev-' + item.path">
-          <div class="nav-item" :class="{ active: activeMenu === item.path }" @click="navigate(item.path)" :title="item.title">
-            <component :is="item.icon" class="nav-icon" />
-            <transition name="fade"><span v-show="!collapsed" class="nav-label">{{ item.title }}</span></transition>
-          </div>
-        </template>
-
-        <!-- 系统管理 -->
-        <div v-show="!collapsed" class="nav-group-label">
-          <span class="nav-group-dot" />
-          系统管理
-        </div>
-        <template v-for="item in adminMenuItems" :key="'admin-' + item.path">
-          <div
-            class="nav-item"
-            :class="{ active: activeMenu === item.path }"
-            @click="navigate(item.path)"
-            :title="item.title"
-          >
-            <component :is="item.icon" class="nav-icon" />
-            <transition name="fade">
-              <span v-show="!collapsed" class="nav-label">{{ item.title }}</span>
-            </transition>
-          </div>
         </template>
       </nav>
 
