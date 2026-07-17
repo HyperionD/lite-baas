@@ -24,13 +24,14 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoggedIn = computed(() => !!token.value && !!user.value)
 
   function hasPermission(code: string): boolean {
+    if (!Array.isArray(permissions.value)) return false
     return permissions.value.includes(code)
   }
 
   function setAuth(t: string, u: UserInfo, perms?: string[], rem?: boolean) {
     token.value = t
     user.value = u
-    if (perms) permissions.value = perms
+    permissions.value = Array.isArray(perms) ? perms : []
     const remember = rem !== undefined ? rem : !!localStorage.getItem('token')
     remembered.value = remember
     if (remember) {

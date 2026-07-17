@@ -97,8 +97,11 @@ func (h *AuthHandler) Me(c *gin.Context) {
 
 	user.PasswordHash = ""
 
-	// 从 context 获取权限（已在 AuthMiddleware 中加载）
-	permissions, _ := c.Get("permissions")
+	// 从 DB 直接加载权限（绕过 context，更可靠）
+	permissions, err := h.permRepo.GetUserPermissions(user.ID)
+	if err != nil {
+		permissions = []string{}
+	}
 
 	// 获取角色信息
 	roles, err := h.getUserRoles(user.ID)

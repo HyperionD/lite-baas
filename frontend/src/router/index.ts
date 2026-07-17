@@ -45,7 +45,10 @@ router.beforeEach(async (to, _from, next) => {
         const { getMe } = await import('../api')
         const resp = await getMe()
         // Backend now returns permissions in auth/me response
-        authStore.setAuth(token, resp.data.user, resp.data.permissions)
+        const userPerms = resp.data.permissions
+        const userRoles = resp.data.roles
+        authStore.setAuth(token, resp.data.user, userPerms)
+        if (userRoles) authStore.setRoles(userRoles)
       } catch {
         localStorage.removeItem('token')
         sessionStorage.removeItem('token')
