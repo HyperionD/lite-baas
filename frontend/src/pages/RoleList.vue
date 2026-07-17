@@ -36,6 +36,26 @@ const groupedPermissions = computed(() => {
 // 集合 write 已勾选时，忽略对象级权限
 const hasCollectionWrite = computed(() => selectedCodes.value.includes('collection:write'))
 
+// 菜单列表
+const allMenus = ref<any[]>([])
+
+// 拍平菜单树为列表（排除 header）
+const flatMenuItems = computed(() => {
+  const result: any[] = []
+  function flatten(items: any[]) {
+    for (const item of items) {
+      if (!item.is_header) {
+        result.push(item)
+      }
+      if (item.children && item.children.length > 0) {
+        flatten(item.children)
+      }
+    }
+  }
+  flatten(allMenus.value)
+  return result
+})
+
 async function fetchRoles() {
   loading.value = true
   try {
@@ -54,6 +74,15 @@ async function fetchPermissions() {
     allPermissions.value = resp.data || []
   } catch {
     allPermissions.value = []
+  }
+}
+
+async function fetchMenus() {
+  try {
+    const resp = await listMenus()
+    allMenus.value = resp.data || []
+  } catch {
+    allMenus.value = []
   }
 }
 
