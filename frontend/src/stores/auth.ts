@@ -8,23 +8,29 @@ export interface UserInfo {
   display_name: string
   organization_id: number | null
   status: string
+  roles?: any[]
   created_at: string
   updated_at: string
 }
 
 export const useAuthStore = defineStore('auth', () => {
-  // 初始化时优先从 localStorage 读取（记住我），回退到 sessionStorage
   const initToken = localStorage.getItem('token') || sessionStorage.getItem('token') || ''
   const token = ref<string>(initToken)
   const user = ref<UserInfo | null>(null)
   const remembered = ref(!!localStorage.getItem('token'))
+  const permissions = ref<string[]>([])
+  const roles = ref<any[]>([])
 
   const isLoggedIn = computed(() => !!token.value && !!user.value)
 
-  function setAuth(t: string, u: UserInfo, rem?: boolean) {
+  function hasPermission(code: string): boolean {
+    return permissions.value.includes(code)
+  }
+
+  function setAuth(t: string, u: UserInfo, perms?: string[], rem?: boolean) {
     token.value = t
     user.value = u
-    // rem 未传入时，通过 token 当前所在存储自动判断
+    if (perms) permissions.value = perms
     const remember = rem !== undefined ? rem : !!localStorage.getItem('token')
     remembered.value = remember
     if (remember) {
@@ -36,17 +42,27 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  function setPermissions(perms: string[]) {
+    permissions.value = perms
+  }
+
+  function setRoles(r: any[]) {
+    roles.value = r
+  }
+
   function clearAuth() {
     token.value = ''
     user.value = null
+    permissions.value = []
+    roles.value = []
     remembered.value = false
     localStorage.removeItem('token')
     sessionStorage.removeItem('token')
   }
 
   return {
-    token, user, remembered,
-    isLoggedIn,
-    setAuth, clearAuth,
+    token, user, remembered, permissions, roles,
+    isLoggedIn, hasPermission,
+    setAuth, setPermissions, setRoles, clearAuth,
   }
 })

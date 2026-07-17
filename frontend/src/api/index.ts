@@ -355,3 +355,39 @@ export function listDataSourceTables(id: number) {
 export function inspectTableColumns(id: number, tableName: string) {
   return api.get(`/datasources/${id}/tables/${encodeURIComponent(tableName)}/columns`).then(r => r.data)
 }
+
+// ==================== 权限管理 ====================
+
+export function listPermissions() {
+  return api.get('/permissions').then(r => r.data)
+}
+
+export function getRolePermissions(roleId: number) {
+  return api.get(`/roles/${roleId}/permissions`).then(r => r.data)
+}
+
+export function setRolePermissions(roleId: number, codes: string[]) {
+  return api.put(`/roles/${roleId}/permissions`, { codes }).then(r => r.data)
+}
+
+export function getRoleObjectPermissions(roleId: number, objectType: string) {
+  return api.get(`/roles/${roleId}/object-permissions/${objectType}`).then(r => r.data)
+}
+
+export function setRoleObjectPermissions(roleId: number, objectType: string, permissions: { object_identifier: string; action: string }[]) {
+  return api.put(`/roles/${roleId}/object-permissions/${objectType}`, { permissions }).then(r => r.data)
+}
+
+export function getUserPermissions() {
+  return api.get('/me/permissions').then(r => r.data)
+}
+
+// ==================== 用户角色 ====================
+
+export function setUserRoles(userId: number, roleIds: number[]) {
+  return api.put(`/users/${userId}/roles`, { role_ids: roleIds }).then(r => r.data)
+}
+
+export function getUserRoles(userId: number) {
+  return api.get(`/users/${userId}/roles`).then(r => r.data)
+}
