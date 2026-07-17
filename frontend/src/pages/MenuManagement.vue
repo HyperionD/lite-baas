@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { listMenus, createMenu, updateMenu, deleteMenu, listPages } from '../api'
@@ -62,6 +62,15 @@ function openCreate(parentId?: number | null) {
   dialogVisible.value = true
   fetchPages()
 }
+
+// 监听菜单名称变化，自动生成权限标识
+let autoGenCode = true
+watch(() => form.value.name, (name) => {
+  if (!autoGenCode || editingMenu.value) return
+  // 提取英文字母、数字、连字符作为 code 基础
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, '-')
+  form.value.permission_code = slug ? `menu.${slug}` : `menu.${Date.now()}`
+})
 
 function openEdit(menu: any) {
   dialogTitle.value = '编辑菜单'
@@ -216,7 +225,7 @@ onMounted(() => {
           <el-input-number v-model="form.sort_order" :min="0" style="width:100%" />
         </el-form-item>
         <el-form-item label="权限标识">
-          <el-input v-model="form.permission_code" maxlength="64" placeholder="如：leave:apply，留空则公开可见" />
+          <el-input v-model="form.permission_code" maxlength="64" placeholder="根据名称自动生成，可自定义" />
           <div style="font-size:11px;color:#94A3B8;margin-top:4px">只有拥有此权限的角色才能看到该菜单</div>
         </el-form-item>
       </el-form>
