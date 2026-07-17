@@ -39,13 +39,21 @@ const hasCollectionWrite = computed(() => selectedCodes.value.includes('collecti
 // 菜单列表
 const allMenus = ref<any[]>([])
 
-// 拍平菜单树为列表（排除 header）
+// 拍平菜单树为列表（排除 header，排除已在模块级显示的权限）
 const flatMenuItems = computed(() => {
+  // 系统预置的权限 code 集合
+  const systemCodes = new Set(allPermissions.value.map((p: any) => p.code))
   const result: any[] = []
   function flatten(items: any[]) {
     for (const item of items) {
       if (!item.is_header) {
-        result.push(item)
+        // 只保留系统权限表中不存在的 permission_code（即用户自定义的菜单权限）
+        if (item.permission_code && !systemCodes.has(item.permission_code)) {
+          result.push(item)
+        } else if (!item.permission_code) {
+          // 公开菜单（无 permission_code）也保留
+          result.push(item)
+        }
       }
       if (item.children && item.children.length > 0) {
         flatten(item.children)
