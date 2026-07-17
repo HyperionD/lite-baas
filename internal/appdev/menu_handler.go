@@ -156,8 +156,15 @@ func (h *MenuHandler) Delete(c *gin.Context) {
 // ---------- 用户端 ----------
 
 // GetMyMenus 获取当前用户可见的菜单树 GET /api/v1/me/menus
+// 根据用户的权限 code 过滤菜单。
 func (h *MenuHandler) GetMyMenus(c *gin.Context) {
-	menus, err := h.menuRepo.FindAll()
+	permissions, exists := c.Get("permissions")
+	codes, _ := permissions.([]string)
+	if !exists || codes == nil {
+		codes = []string{}
+	}
+
+	menus, err := h.menuRepo.FindVisibleByPermissionCodes(codes)
 	if err != nil {
 		httpresp.RespondError(c, appErr.Internal("获取菜单失败"))
 		return
@@ -165,59 +172,10 @@ func (h *MenuHandler) GetMyMenus(c *gin.Context) {
 	if menus == nil {
 		menus = []Menu{}
 	}
-
-	// 构建树结构
-	tree := buildMenuTree(menus)
-	httpresp.Success(c, tree)
+	httpresp.Success(c, menus)
 }
 
 // ---------- 辅助函数 ----------
-
-// buildMenuTree 将扁平菜单列表构建为树（按 parent_id 关联）。
-// 使用递归构建，确保任意深度的嵌套都能正确填充 Children。
-func buildMenuTree(menus []Menu) []Menu {
-	// 构建 id → 菜单指针的映射
-	menuMap := make(map[uint]*Menu)
-	for i := range menus {
-		menuMap[menus[i].ID] = &menus[i]
-	}
-
-	// 构建 parent_id → [child_ids] 映射（仅用 ID，避免值拷贝导致 stale Children）
-	childrenMap := make(map[uint][]uint)
-	for _, m := range menus {
-		if m.ParentID != nil {
-			childrenMap[*m.ParentID] = append(childrenMap[*m.ParentID], m.ID)
-		}
-	}
-
-	// 递归构建子树（从叶子向上返回完整副本）
-	var buildSubtree func(id uint) Menu
-	buildSubtree = func(id uint) Menu {
-		node := *menuMap[id]
-		node.Children = nil
-		for _, childID := range childrenMap[id] {
-			child := buildSubtree(childID)
-			node.Children = append(node.Children, child)
-		}
-		// 确保无子节点时 children 为 nil（配合 omitempty 不在 JSON 中输出）
-		if len(node.Children) == 0 {
-			node.Children = nil
-		}
-		return node
-	}
-
-	// 收集根节点（ParentID 为 nil，或父节点不存在的孤儿节点）
-	roots := make([]Menu, 0)
-	for _, m := range menus {
-		if m.ParentID == nil {
-			roots = append(roots, buildSubtree(m.ID))
-		} else if _, ok := menuMap[*m.ParentID]; !ok {
-			roots = append(roots, buildSubtree(m.ID))
-		}
-	}
-
-	return roots
-}
 
 // isDescendant 检查 candidateID 是否是 ancestorID 的后代。
 func isDescendant(repo *MenuRepo, ancestorID, candidateID uint) bool {
