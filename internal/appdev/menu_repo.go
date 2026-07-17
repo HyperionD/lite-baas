@@ -166,9 +166,18 @@ func (r *MenuRepo) FindVisibleByPermissionCodes(codes []string) ([]Menu, error) 
 			continue
 		}
 		if m.ParentID == nil {
-			roots = append(roots, buildSubtree(m.ID))
+			node := buildSubtree(m.ID)
+			// 跳过无子菜单的 header
+			if node.IsHeader && len(node.Children) == 0 {
+				continue
+			}
+			roots = append(roots, node)
 		} else if _, ok := menuMap[*m.ParentID]; !ok {
-			roots = append(roots, buildSubtree(m.ID))
+			node := buildSubtree(m.ID)
+			if node.IsHeader && len(node.Children) == 0 {
+				continue
+			}
+			roots = append(roots, node)
 		}
 	}
 	if roots == nil {
