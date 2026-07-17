@@ -52,14 +52,6 @@ func Migrate(db *sql.DB) error {
 			"drop legacy page_components",
 			`DROP TABLE IF EXISTS page_components`,
 		},
-		{
-			"add menu is_header column",
-			`ALTER TABLE menus ADD COLUMN is_header INTEGER DEFAULT 0`,
-		},
-		{
-			"add menu permission_code column",
-			`ALTER TABLE menus ADD COLUMN permission_code TEXT`,
-		},
 	}
 
 	for _, m := range migrations {
@@ -69,5 +61,33 @@ func Migrate(db *sql.DB) error {
 		log.Printf("[migration] %s ✓", m.name)
 	}
 
+	// 单独处理 ALTER TABLE，因为 SQLite 不支持 IF NOT EXISTS
+	if err := addColumnIfNotExists(db, "menus", "is_header", "INTEGER DEFAULT 0"); err != nil {
+		return fmt.Errorf("add column menus.is_header failed: %w", err)
+	}
+	log.Printf("[migration] add menu is_header column ✓")
+
+	if err := addColumnIfNotExists(db, "menus", "permission_code", "TEXT"); err != nil {
+		return fmt.Errorf("add column menus.permission_code failed: %w", err)
+	}
+	log.Printf("[migration] add menu permission_code column ✓")
+
 	return nil
+}
+
+// addColumnIfNotExists 检查 SQLite 表是否存在某列，不存在则添加。
+func addColumnIfNotExists(db *sql.DB, tableName, columnName, columnDef string) error {
+	var count int
+	err := db.QueryRow(
+		"SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?",
+		tableName, columnName,
+	).Scan(&count)
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil // 列已存在
+	}
+	_, err = db.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", tableName, columnName, columnDef))
+	return err
 }
