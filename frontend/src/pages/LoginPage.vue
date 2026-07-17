@@ -40,7 +40,7 @@ async function handleLogin() {
     const loginResp = await login(form.username, form.password, rememberMe.value)
     const { token, user } = loginResp.data
 
-    authStore.setAuth(token, user, rememberMe.value)
+    authStore.setAuth(token, user, undefined, rememberMe.value)
 
     ElMessage.success(`欢迎回来，${user.display_name || user.username}`)
 

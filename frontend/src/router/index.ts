@@ -40,7 +40,7 @@ router.beforeEach(async (to, _from, next) => {
 
     const { useAuthStore } = await import('../stores/auth')
     const authStore = useAuthStore()
-    if (!authStore.user) {
+    if (!authStore.user || authStore.permissions.length === 0) {
       try {
         const { getMe } = await import('../api')
         const resp = await getMe()
