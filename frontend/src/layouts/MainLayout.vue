@@ -209,8 +209,8 @@ function handleLogout() {
               <ArrowRight style="width:14px;height:14px" />
             </span>
           </div>
-          <!-- 子菜单 -->
-          <template v-if="menu.children && menu.children.length > 0 && expandedMenus[menu.id]">
+          <!-- 子菜单（header 的子菜单始终可见，非 header 需展开） -->
+          <template v-if="menu.children && menu.children.length > 0 && (menu.is_header || expandedMenus[menu.id])">
             <div
               v-for="child in menu.children"
               :key="'dyn-sub-' + child.id"
