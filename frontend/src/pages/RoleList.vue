@@ -74,6 +74,7 @@ async function openCreate() {
   selectedCodes.value = []
   collectionObjectPerms.value = []
   await fetchPermissions()
+  await fetchMenus()
   await fetchCollections()
   dialogVisible.value = true
 }
@@ -88,6 +89,7 @@ async function openEdit(role: any) {
     description: role.description || '',
   }
   await fetchPermissions()
+  await fetchMenus()
   await fetchCollections()
 
   // 加载角色权限
@@ -271,6 +273,26 @@ onMounted(() => {
                 </div>
               </div>
 
+              <!-- 菜单可见性 -->
+              <div v-if="flatMenuItems.length > 0" class="perm-group" style="margin-top:16px">
+                <div class="perm-group-title">菜单可见性</div>
+                <div class="perm-hint" style="margin-bottom:8px;font-size:12px;color:#94A3B8">勾选后该菜单对角色可见</div>
+                <div class="perm-grid">
+                  <div v-for="m in flatMenuItems" :key="m.id" class="perm-item">
+                    <el-checkbox
+                      v-if="m.permission_code"
+                      :model-value="selectedCodes.includes(m.permission_code)"
+                      @change="togglePermission(m.permission_code)"
+                      :disabled="editingRole?.is_system"
+                    >
+                      {{ m.name }}
+                      <span style="color:#94A3B8;font-size:11px;margin-left:4px">({{ m.permission_code }})</span>
+                    </el-checkbox>
+                    <span v-else class="perm-public">{{ m.name }}（公开）</span>
+                  </div>
+                </div>
+              </div>
+
               <!-- 集合对象级权限 -->
               <el-collapse v-if="!hasCollectionWrite && collections.length > 0" style="margin-top:16px">
                 <el-collapse-item title="数据表级权限（按表细粒度控制）" name="object">
@@ -361,6 +383,11 @@ onMounted(() => {
 .perm-item {
   padding: 4px 0;
   font-size: 13px;
+}
+
+.perm-public {
+  color: #CBD5E1;
+  font-size: 12px;
 }
 
 .perm-hint {
