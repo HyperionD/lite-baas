@@ -165,10 +165,10 @@ onMounted(fetchUsers)
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="480px" destroy-on-close>
       <el-form label-width="80px">
         <el-form-item label="用户名" required>
-          <el-input v-model="form.username" :disabled="!!editingUser" maxlength="64" />
+          <el-input v-model="form.username" name="new-username" autocomplete="new-username" :disabled="!!editingUser" maxlength="64" />
         </el-form-item>
         <el-form-item label="密码">
-          <el-input v-model="form.password" type="password" show-password
+          <el-input v-model="form.password" name="new-password" type="password" autocomplete="new-password" show-password
             :placeholder="editingUser ? '留空则不修改' : '至少6位'"
             maxlength="128" />
         </el-form-item>
