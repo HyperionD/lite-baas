@@ -14,8 +14,8 @@ import (
 )
 
 // AuthMiddleware JWT 认证中间件。
-// 从 Authorization 头部提取 Bearer token，验证并加载用户信息到 context。
-func AuthMiddleware(userRepo *UserRepo, cfg *baas.Config) gin.HandlerFunc {
+// 从 Authorization 头部提取 Bearer token，验证、加载用户信息并注入权限到 context。
+func AuthMiddleware(userRepo *UserRepo, permRepo *PermissionRepo, cfg *baas.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// 提取 token
 		header := c.GetHeader("Authorization")
@@ -110,13 +110,21 @@ func AuthMiddleware(userRepo *UserRepo, cfg *baas.Config) gin.HandlerFunc {
 			c.Set(baas.CtxOrgID, *user.OrganizationID)
 		}
 
+		// 加载用户权限（从 DB 实时查询）
+		permissions, err := permRepo.GetUserPermissions(uint(userID))
+		if err != nil {
+			permissions = []string{}
+		}
+		c.Set("permissions", permissions)
+
 		c.Next()
 	}
 }
 
 // GenerateToken 生成 JWT token。
 // 可传入自定义过期小时数（expireHours），否则从 cfg 读取。
-func GenerateToken(user *User, cfg *baas.Config, expireHours ...int) (string, int64, error) {
+// permissions 为用户的权限列表，写入 JWT 供后续快速校验。
+func GenerateToken(user *User, cfg *baas.Config, permissions []string, expireHours ...int) (string, int64, error) {
 	hours := 24
 	if len(expireHours) > 0 && expireHours[0] > 0 {
 		hours = expireHours[0]
@@ -130,10 +138,11 @@ func GenerateToken(user *User, cfg *baas.Config, expireHours ...int) (string, in
 	expiresIn := int64(time.Duration(hours) * time.Hour / time.Second)
 
 	claims := jwt.MapClaims{
-		"sub":      strconv.FormatUint(uint64(user.ID), 10),
-		"username": user.Username,
-		"iat":      time.Now().Unix(),
-		"exp":      expiresAt.Unix(),
+		"sub":         strconv.FormatUint(uint64(user.ID), 10),
+		"username":    user.Username,
+		"iat":         time.Now().Unix(),
+		"exp":         expiresAt.Unix(),
+		"permissions": permissions,
 	}
 	if user.OrganizationID != nil {
 		claims["org_id"] = *user.OrganizationID
