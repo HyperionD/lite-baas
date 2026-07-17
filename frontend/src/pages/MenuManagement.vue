@@ -15,7 +15,7 @@ const dialogTitle = ref('创建菜单')
 const editingMenu = ref<any>(null)
 const form = ref({
   name: '', path: '', icon: '', parent_id: null as number | null,
-  sort_order: 0,
+  sort_order: 0, permission_code: '',
   _appSlug: '',
 })
 
@@ -58,7 +58,7 @@ function openCreate(parentId?: number | null) {
   dialogTitle.value = '创建菜单'
   editingMenu.value = null
   pathMode.value = 'app'
-  form.value = { name: '', path: '', icon: '', parent_id: parentId ?? null, sort_order: 0, _appSlug: '' }
+  form.value = { name: '', path: '', icon: '', parent_id: parentId ?? null, sort_order: 0, permission_code: '', _appSlug: '' }
   dialogVisible.value = true
   fetchPages()
 }
@@ -75,6 +75,7 @@ function openEdit(menu: any) {
     icon: menu.icon || '',
     parent_id: menu.parent_id ?? null,
     sort_order: menu.sort_order ?? 0,
+    permission_code: menu.permission_code || '',
     _appSlug: menu.path?.startsWith('/app/') ? menu.path.replace('/app/', '') : '',
   }
   dialogVisible.value = true
@@ -89,6 +90,7 @@ async function handleSave() {
         icon: form.value.icon || null,
         parent_id: form.value.parent_id,
         sort_order: form.value.sort_order,
+        permission_code: form.value.permission_code || null,
       })
       ElMessage.success('菜单更新成功')
     } else {
@@ -98,6 +100,7 @@ async function handleSave() {
         icon: form.value.icon || undefined,
         parent_id: form.value.parent_id,
         sort_order: form.value.sort_order,
+        permission_code: form.value.permission_code || undefined,
       })
       ElMessage.success('菜单创建成功')
     }
@@ -211,6 +214,10 @@ onMounted(() => {
         </el-form-item>
         <el-form-item label="排序">
           <el-input-number v-model="form.sort_order" :min="0" style="width:100%" />
+        </el-form-item>
+        <el-form-item label="权限标识">
+          <el-input v-model="form.permission_code" maxlength="64" placeholder="如：leave:apply，留空则公开可见" />
+          <div style="font-size:11px;color:#94A3B8;margin-top:4px">只有拥有此权限的角色才能看到该菜单</div>
         </el-form-item>
       </el-form>
       <template #footer>

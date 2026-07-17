@@ -49,6 +49,7 @@ func (h *MenuHandler) Create(c *gin.Context) {
 		Icon:      req.Icon,
 		ParentID:  req.ParentID,
 		SortOrder: req.SortOrder,
+		PermissionCode: req.PermissionCode,
 	}
 	if err := h.menuRepo.Create(menu); err != nil {
 		httpresp.RespondError(c, appErr.Internal("菜单创建失败"))
@@ -120,6 +121,9 @@ func (h *MenuHandler) Update(c *gin.Context) {
 	}
 	if req.SortOrder != nil {
 		menu.SortOrder = *req.SortOrder
+	}
+	if req.PermissionCode != nil {
+		menu.PermissionCode = *req.PermissionCode
 	}
 
 	if err := h.menuRepo.Update(menu); err != nil {

@@ -69,20 +69,22 @@ type Menu struct {
 
 // CreateMenuReq 创建菜单请求。
 type CreateMenuReq struct {
-	Name      string `json:"name" binding:"required,min=1,max=128"`
-	Path      string `json:"path" binding:"max=256"`
-	Icon      string `json:"icon" binding:"max=64"`
-	ParentID  *uint  `json:"parent_id"`
-	SortOrder int    `json:"sort_order"`
+	Name           string `json:"name" binding:"required,min=1,max=128"`
+	Path           string `json:"path" binding:"max=256"`
+	Icon           string `json:"icon" binding:"max=64"`
+	ParentID       *uint  `json:"parent_id"`
+	SortOrder      int    `json:"sort_order"`
+	PermissionCode string `json:"permission_code" binding:"max=64"`
 }
 
 // UpdateMenuReq 更新菜单请求，所有字段可选。
 type UpdateMenuReq struct {
-	Name      *string `json:"name" binding:"omitempty,min=1,max=128"`
-	Path      *string `json:"path" binding:"omitempty,max=256"`
-	Icon      *string `json:"icon" binding:"omitempty,max=64"`
-	ParentID  *uint   `json:"parent_id"`
-	SortOrder *int    `json:"sort_order"`
+	Name           *string `json:"name" binding:"omitempty,min=1,max=128"`
+	Path           *string `json:"path" binding:"omitempty,max=256"`
+	Icon           *string `json:"icon" binding:"omitempty,max=64"`
+	ParentID       *uint   `json:"parent_id"`
+	SortOrder      *int    `json:"sort_order"`
+	PermissionCode *string `json:"permission_code" binding:"omitempty,max=64"`
 }
 
 // PageDSL 页面 DSL（Domain Specific Language）——以 JSON 格式描述页面的完整结构。

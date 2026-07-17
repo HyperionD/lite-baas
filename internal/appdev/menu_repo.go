@@ -84,6 +84,7 @@ func (r *MenuRepo) Update(m *Menu) error {
 		Set("icon", m.Icon).
 		Set("parent_id", m.ParentID).
 		Set("sort_order", m.SortOrder).
+		Set("permission_code", m.PermissionCode).
 		Set("updated_at", sq.Expr("datetime('now')")).
 		Where("id = ?", m.ID).ToSql()
 	_, err := r.db.Exec(sqlStr, args...)
