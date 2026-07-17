@@ -2,7 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Lock } from '@element-plus/icons-vue'
-import { listRoles, createRole, updateRole, deleteRole, listPermissions, getRolePermissions, setRolePermissions, getRoleObjectPermissions, setRoleObjectPermissions, listCollections } from '../api'
+import { listRoles, createRole, updateRole, deleteRole, listPermissions, getRolePermissions, setRolePermissions, getRoleObjectPermissions, setRoleObjectPermissions, listCollections, listMenus } from '../api'
 
 const loading = ref(false)
 const roles = ref<any[]>([])
