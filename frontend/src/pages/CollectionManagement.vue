@@ -9,6 +9,7 @@ import {
   listData, createData, updateData as updateDataApi, deleteData as deleteDataApi,
   listDataSources,
 } from '../api'
+import { formatTime } from '../utils/time'
 
 // ===== 集合管理 =====
 const collections = ref<any[]>([])
@@ -301,14 +302,21 @@ function openCreateData() {
   dataDialogVisible.value = true
 }
 
-// 时间戳格式化
+// 时间戳格式化（支持 Unix 秒时间戳或 ISO 字符串）
 function formatTimestamp(ts: any): string {
-  if (!ts || ts === 0) return ''
-  const n = typeof ts === 'string' ? parseInt(ts, 10) : Number(ts)
-  if (!n || isNaN(n)) return String(ts)
-  const d = new Date(n * 1000)
-  const pad = (v: number) => String(v).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  if (ts === 0 || ts === null || ts === undefined) return ''
+  // Unix 秒时间戳
+  if (typeof ts === 'number' || (typeof ts === 'string' && /^\d+$/.test(ts))) {
+    const n = Number(ts)
+    if (!n || isNaN(n)) return String(ts)
+    const d = new Date(n * 1000)
+    if (isNaN(d.getTime())) return String(ts)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const beijing = new Date(d.getTime() + 8 * 60 * 60 * 1000)
+    return `${beijing.getUTCFullYear()}-${pad(beijing.getUTCMonth() + 1)}-${pad(beijing.getUTCDate())} ${pad(beijing.getUTCHours())}:${pad(beijing.getUTCMinutes())}:${pad(beijing.getUTCSeconds())}`
+  }
+  // ISO 字符串
+  return formatTime(ts)
 }
 
 function timeFieldValue(columnName: string): any {
@@ -507,7 +515,9 @@ onMounted(() => {
                 <span v-else>{{ row[f.column_name] }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="created_at" label="创建时间" width="160" />
+            <el-table-column label="创建时间" width="160">
+              <template #default="{ row }">{{ formatTimestamp(row.created_at) }}</template>
+            </el-table-column>
             <el-table-column label="操作" width="160" fixed="right">
               <template #default="{ row }">
                 <el-button size="small" link @click="openViewData(row)">查看</el-button>

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import LogicFlow, { CircleNode, CircleNodeModel, RectNode, RectNodeModel, DiamondNode, DiamondNodeModel } from '@logicflow/core'
 import '@logicflow/core/dist/index.css'
 import { getWorkflowInstance, getWorkflow } from '../api'
+import { formatTime } from '../utils/time'
 
 const route = useRoute()
 const router = useRouter()
@@ -39,21 +40,31 @@ async function init() {
     instance.value = resp.data
 
     const defResp = await getWorkflow(instance.value.definition_id)
-    const definition = defResp.data?.published_definition || '{}'
-    const graphData = JSON.parse(definition)
+    // 安全解析 published_definition（可能是字符串或已解析的对象）
+    const rawDef = defResp.data?.published_definition
+    let graphData: any = null
+    if (typeof rawDef === 'string') {
+      try { graphData = JSON.parse(rawDef) } catch { graphData = null }
+    } else if (rawDef && typeof rawDef === 'object') {
+      graphData = rawDef
+    }
 
+    // 等待 DOM 渲染完成后再初始化 LogicFlow
     await nextTick()
+    await nextTick() // 双重 nextTick 确保 el-card 内容已渲染
     if (!canvasRef.value) return
 
     const lf = new LogicFlow({
       container: canvasRef.value,
       grid: true,
       editable: false,
-      width: 700,
-      height: 400,
+      stopZoomGraph: true,
+      stopScrollGraph: true,
+      width: canvasRef.value.clientWidth || 700,
+      height: 450,
     })
 
-    // 注册节点
+    // 注册节点（必须在 render 之前完成）
     lf.register({
       type: 'wf-start',
       view: CircleNode,
@@ -95,8 +106,10 @@ async function init() {
       },
     })
 
-    if (graphData.nodes?.length) {
+    if (graphData?.nodes?.length) {
       lf.render(graphData)
+      // 自适应缩放
+      requestAnimationFrame(() => { try { (lf as any).zoomToFit() } catch { /* ignore */ } })
       if (instance.value.tasks) {
         const completedNodeIds = new Set(
           instance.value.tasks
@@ -139,12 +152,13 @@ onMounted(init)
           </div>
           <div class="info-item">
             <span class="label">创建时间</span>
-            <span class="value">{{ instance.created_at }}</span>
+            <span class="value">{{ formatTime(instance.created_at) }}</span>
           </div>
         </div>
       </el-card>
 
-      <el-card class="graph-card" title="流程图">
+      <el-card class="graph-card">
+        <template #header><span style="font-weight:600">流程图</span></template>
         <div ref="canvasRef" class="lf-readonly" />
       </el-card>
 
@@ -158,7 +172,8 @@ onMounted(init)
         </div>
       </el-card>
 
-      <el-card class="tasks-card" title="任务历史">
+      <el-card class="tasks-card">
+        <template #header><span style="font-weight:600">任务历史</span></template>
         <el-timeline v-if="instance.tasks?.length">
           <el-timeline-item
             v-for="task in instance.tasks" :key="task.id"
@@ -184,23 +199,23 @@ onMounted(init)
 </template>
 
 <style scoped>
-.page-shell { padding: 12px; }
-.page-header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+.page-shell { padding: 12px; max-width: 1200px; margin: 0 auto; }
+.page-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .page-title { font-size: 18px; font-weight: 600; }
-.loading, .not-found { text-align: center; padding: 60px; color: #999; }
-.info-card { margin-bottom: 20px; }
+.loading, .not-found { text-align: center; padding: 60px; color: #94A3B8; }
+.info-card { margin-bottom: 16px; }
 .info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .info-item { display: flex; flex-direction: column; gap: 4px; }
-.info-item .label { font-size: 12px; color: #999; }
-.info-item .value { font-size: 14px; color: #333; }
-.graph-card { margin-bottom: 20px; }
-.business-data-card { margin-bottom: 20px; }
+.info-item .label { font-size: 12px; color: #94A3B8; }
+.info-item .value { font-size: 14px; color: #0F172A; }
+.graph-card { margin-bottom: 16px; }
+.business-data-card { margin-bottom: 16px; }
 .business-data-card .data-list { background: #f5f7fa; padding: 12px; border-radius: 6px; }
 .business-data-card .data-row { font-size: 13px; margin-bottom: 4px; }
 .business-data-card .data-key { color: #666; }
 .business-data-card .data-val { color: #333; }
 .lf-readonly { width: 100%; min-height: 400px; }
-.tasks-card { margin-bottom: 20px; }
+.tasks-card { margin-bottom: 16px; }
 .task-timeline-content { font-size: 14px; }
 .task-comment { margin-left: 12px; color: #666; font-size: 12px; }
 .no-tasks { text-align: center; padding: 40px; color: #999; }

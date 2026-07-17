@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listMyTasks, getWorkflowInstance, approveTask, rejectTask } from '../api'
+import { formatValue, formatTime } from '../utils/time'
 
 const tasks = ref<any[]>([])
 const loading = ref(false)
@@ -72,7 +73,9 @@ onMounted(loadTasks)
             <el-tag type="warning" size="small">待审批</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="created_at" label="创建时间" width="180" />
+        <el-table-column label="创建时间" width="180">
+          <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="120" fixed="right">
           <template #default="{ row }">
             <el-button size="small" type="primary" @click="openApprove(row)">审批</el-button>
@@ -92,7 +95,7 @@ onMounted(loadTasks)
           <div class="data-list">
             <div v-for="(v, k) in businessData" :key="k" class="data-row">
               <span class="data-key">{{ k }}：</span>
-              <span class="data-val">{{ v }}</span>
+              <span class="data-val">{{ formatValue(v) }}</span>
             </div>
           </div>
         </div>

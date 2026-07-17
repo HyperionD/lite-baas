@@ -102,7 +102,7 @@ func (r *AnnouncementRepo) Update(id int64, req UpdateAnnouncementReq) error {
 	if req.Status != "" {
 		b = b.Set("status", req.Status)
 	}
-	b = b.Set("content", req.Content).Set("updated_at", time.Now())
+	b = b.Set("content", req.Content).Set("updated_at", squirrel.Expr("datetime('now')"))
 
 	sqlStr, args, err := b.ToSql()
 	if err != nil {

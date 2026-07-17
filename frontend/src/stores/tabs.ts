@@ -18,6 +18,11 @@ const titleMap: Record<string, string> = {
   '/users': '用户管理',
   '/roles': '角色管理',
   '/orgs': '组织管理',
+  '/workflows': '流程管理',
+  '/workflow-tasks': '我的待办',
+  '/workflow-instances': '流程实例',
+  '/datasources': '数据源管理',
+  '/announcements': '公告管理',
 }
 
 // 路径模式匹配（正则 → 标题）

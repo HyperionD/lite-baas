@@ -2,7 +2,6 @@ package appdev
 
 import (
 	"database/sql"
-	"time"
 
 	sq "github.com/Masterminds/squirrel"
 )
@@ -88,7 +87,7 @@ func (r *PageRepo) Update(p *Page) error {
 		Set("draft_dsl", p.DraftDSL).
 		Set("published_dsl", p.PublishedDSL).
 		Set("published_at", p.PublishedAt).
-		Set("updated_at", time.Now().Format("2006-01-02 15:04:05")).
+		Set("updated_at", sq.Expr("datetime('now')")).
 		Where("id = ?", p.ID).ToSql()
 	_, err := r.db.Exec(sqlStr, args...)
 	return err

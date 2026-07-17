@@ -3,10 +3,9 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listMyTasks, getWorkflowInstance, approveTask, rejectTask, listCollections, listPages, getLatestAnnouncements } from '../api'
-import { useAuthStore } from '../stores/auth'
+import { formatTime, formatValue } from '../utils/time'
 
 const router = useRouter()
-const authStore = useAuthStore()
 
 const tasks = ref<any[]>([])
 const announcements = ref<any[]>([])
@@ -88,7 +87,9 @@ onMounted(loadData)
       <el-table :data="tasks" v-loading="loading" stripe style="width:100%" v-if="tasks.length > 0">
         <el-table-column prop="node_name" label="节点名称" min-width="140" />
         <el-table-column prop="instance_name" label="所属流程" min-width="140" />
-        <el-table-column prop="created_at" label="创建时间" width="170" />
+        <el-table-column label="创建时间" width="170">
+          <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="100" fixed="right">
           <template #default="{ row }">
             <el-button size="small" type="primary" @click="openApprove(row)">审批</el-button>
@@ -105,11 +106,13 @@ onMounted(loadData)
       </div>
       <div v-if="announcements.length === 0 && !loading" class="empty-hint">暂无公告</div>
       <div v-for="ann in announcements" :key="ann.id" class="announcement-item">
-        <div class="ann-title">
-          <el-tag size="small" type="info" style="margin-right:8px;flex-shrink:0">公告</el-tag>
-          {{ ann.title }}
+        <div class="ann-title-row">
+          <div class="ann-title">
+            <el-tag size="small" type="info" style="margin-right:8px;flex-shrink:0">公告</el-tag>
+            {{ ann.title }}
+          </div>
+          <div class="ann-meta">{{ formatTime(ann.created_at) }}</div>
         </div>
-        <div class="ann-meta">{{ ann.created_at }}</div>
         <div class="ann-content" v-if="ann.content">{{ ann.content }}</div>
       </div>
     </div>
@@ -142,7 +145,7 @@ onMounted(loadData)
           <div class="data-list">
             <div v-for="(v, k) in businessData" :key="k" class="data-row">
               <span class="data-key">{{ k }}：</span>
-              <span class="data-val">{{ v }}</span>
+              <span class="data-val">{{ formatValue(v) }}</span>
             </div>
           </div>
         </div>
@@ -167,6 +170,7 @@ onMounted(loadData)
   flex-direction: column;
   gap: 16px;
   max-width: 1200px;
+  margin: 0 auto;
 }
 
 .section-card {
@@ -206,18 +210,27 @@ onMounted(loadData)
   border-bottom: none;
 }
 
+.ann-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .ann-title {
   display: flex;
   align-items: center;
   font-size: 15px;
   font-weight: 500;
   color: #0F172A;
+  min-width: 0;
 }
 
 .ann-meta {
   font-size: 12px;
   color: #94A3B8;
-  margin-top: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: 16px;
 }
 
 .ann-content {

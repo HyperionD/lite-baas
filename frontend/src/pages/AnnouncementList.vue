@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { listAnnouncements, createAnnouncement, updateAnnouncement, deleteAnnouncement } from '../api'
+import { formatTime } from '../utils/time'
 
 const loading = ref(false)
 const list = ref<any[]>([])
@@ -87,7 +88,9 @@ onMounted(fetchList)
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="created_at" label="发布时间" width="180" />
+        <el-table-column label="发布时间" width="180">
+          <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="140" fixed="right">
           <template #default="{ row }">
             <el-button size="small" link @click="openEdit(row)">编辑</el-button>

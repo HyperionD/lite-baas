@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  DataBoard, FolderOpened, Fold, Expand, Setting, User, UserFilled, SwitchButton, ArrowDown, Document, ArrowRight, Menu, HomeFilled, Grid, Collection, Close, Share, Bell, Connection, Monitor,
+  DataBoard, FolderOpened, Fold, Expand, Setting, User, SwitchButton, ArrowDown, Document, ArrowRight, Menu, HomeFilled, Grid, Collection, Close, Share, Bell, Connection, Monitor,
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
@@ -17,7 +17,7 @@ const collapsed = ref(false)
 
 const sidebarWidth = computed(() => collapsed.value ? '64px' : '240px')
 
-// 首页（置顶）
+// 首页（置顶，无分类，永远在第一位）
 const topMenuItems = [
   { path: '/home', icon: HomeFilled, title: '首页' },
 ]
@@ -30,7 +30,7 @@ const devMenuItems = [
   { path: '/workflow-instances', icon: Grid, title: '流程实例' },
   { path: '/workflow-tasks', icon: Bell, title: '我的待办' },
   { path: '/menus', icon: Menu, title: '菜单管理' },
-  { path: '/announcements', icon: DataBoard, title: '公告管理' },
+  { path: '/datasources', icon: Connection, title: '数据源管理' },
 ]
 
 // 系统管理分类菜单
@@ -38,7 +38,7 @@ const adminMenuItems = [
   { path: '/users', icon: User, title: '用户管理' },
   { path: '/roles', icon: Setting, title: '角色管理' },
   { path: '/orgs', icon: DataBoard, title: '组织管理' },
-  { path: '/datasources', icon: Connection, title: '数据源管理' },
+  { path: '/announcements', icon: DataBoard, title: '公告管理' },
 ]
 
 // 动态菜单（从数据库获取，无分组标签）
@@ -65,7 +65,11 @@ function handleMenuClick(menu: any) {
   if (menu.children && menu.children.length > 0) {
     toggleMenuExpand(menu.id)
   } else if (menu.path) {
-    goPath(menu.path, menu.name)
+    if (menu.path.startsWith('http://') || menu.path.startsWith('https://')) {
+      window.open(menu.path, '_blank')
+    } else {
+      goPath(menu.path, menu.name)
+    }
   }
 }
 
@@ -75,7 +79,7 @@ function goPath(path: string, title?: string) {
 }
 
 function navigate(path: string) {
-  const item = [...devMenuItems, ...adminMenuItems].find(i => i.path === path)
+  const item = [...topMenuItems, ...devMenuItems, ...adminMenuItems].find(i => i.path === path)
   goPath(path, item?.title)
 }
 
@@ -181,25 +185,14 @@ function handleLogout() {
 
       <!-- Navigation Menu -->
       <nav class="sidebar-nav">
-        <!-- 首页 -->
+        <!-- 首页（置顶，无分组标签） -->
         <template v-for="item in topMenuItems" :key="'top-' + item.path">
-          <div
-            class="nav-item"
-            :class="{ active: activeMenu === item.path }"
-            @click="navigate(item.path)"
-            :title="item.title"
-          >
+          <div class="nav-item" :class="{ active: activeMenu === item.path }" @click="navigate(item.path)" :title="item.title">
             <component :is="item.icon" class="nav-icon" />
-            <transition name="fade">
-              <span v-show="!collapsed" class="nav-label">{{ item.title }}</span>
-            </transition>
+            <transition name="fade"><span v-show="!collapsed" class="nav-label">{{ item.title }}</span></transition>
           </div>
         </template>
-        <div v-show="!collapsed" class="nav-group-label" style="margin-top:4px">
-          <span class="nav-group-dot" />
-          功能
-        </div>
-        <!-- 动态菜单（数据库驱动） -->
+        <!-- 动态菜单（数据库驱动，无分组标签） -->
         <template v-for="menu in dynamicMenus" :key="'dyn-' + menu.id">
           <div
             class="nav-item"
@@ -243,16 +236,9 @@ function handleLogout() {
           开发
         </div>
         <template v-for="item in devMenuItems" :key="'dev-' + item.path">
-          <div
-            class="nav-item"
-            :class="{ active: activeMenu === item.path }"
-            @click="navigate(item.path)"
-            :title="item.title"
-          >
+          <div class="nav-item" :class="{ active: activeMenu === item.path }" @click="navigate(item.path)" :title="item.title">
             <component :is="item.icon" class="nav-icon" />
-            <transition name="fade">
-              <span v-show="!collapsed" class="nav-label">{{ item.title }}</span>
-            </transition>
+            <transition name="fade"><span v-show="!collapsed" class="nav-label">{{ item.title }}</span></transition>
           </div>
         </template>
 
