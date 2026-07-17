@@ -178,6 +178,7 @@ export function listMenus() {
 export function createMenu(data: {
   name: string; path?: string; icon?: string; parent_id?: number | null;
   sort_order?: number;
+  permission_code?: string;
 }) {
   return api.post('/menus', data).then(r => r.data)
 }
