@@ -87,6 +87,9 @@ func Seed(db *sql.DB) {
 		return
 	}
 
+	// 预置系统菜单（仅当 menus 表为空时）
+	seedSystemMenus(db)
+
 	log.Println("[database] 种子数据初始化完成")
 }
 
@@ -132,4 +135,75 @@ func seedAdminPermissions(db *sql.DB, roleID int64) {
 			log.Printf("[database] admin 权限分配失败 (%s): %v", p.Code, err)
 		}
 	}
+}
+
+// systemMenus 系统预置菜单列表
+var systemMenus = []struct {
+	Name           string
+	Path           string
+	Icon           string
+	ParentSortOrder int
+	SortOrder      int
+	IsHeader       bool
+	PermissionCode string
+}{
+	{"开发", "", "", 0, 10, true, ""},
+	{"数据表管理", "/collections", "Collection", 10, 11, false, "collection:read"},
+	{"应用开发", "/pages", "Document", 10, 12, false, "page:read"},
+	{"流程管理", "/workflows", "Share", 10, 13, false, "workflow:read"},
+	{"流程实例", "/workflow-instances", "Grid", 10, 14, false, "instance:read"},
+	{"我的待办", "/workflow-tasks", "Bell", 10, 15, false, "task:read"},
+	{"菜单管理", "/menus", "Menu", 10, 16, false, "menu:read"},
+	{"数据源管理", "/datasources", "Connection", 10, 17, false, "datasource:read"},
+	{"系统管理", "", "", 0, 20, true, ""},
+	{"用户管理", "/users", "User", 20, 21, false, "user:read"},
+	{"角色管理", "/roles", "Setting", 20, 22, false, "role:read"},
+	{"组织管理", "/orgs", "DataBoard", 20, 23, false, "org:read"},
+	{"公告管理", "/announcements", "DataBoard", 20, 24, false, "announcement:read"},
+}
+
+func seedSystemMenus(db *sql.DB) {
+	var count int
+	if err := db.QueryRow("SELECT COUNT(*) FROM menus").Scan(&count); err != nil {
+		log.Printf("[database] 检查菜单种子数据失败: %v", err)
+		return
+	}
+	if count > 0 {
+		return
+	}
+
+	// 先插入 header 再插入子菜单
+	// 记录 header 的 id 映射
+	headerIDs := make(map[int]int64) // sort_order → id
+	for _, m := range systemMenus {
+		if !m.IsHeader {
+			continue
+		}
+		result, err := db.Exec(
+			"INSERT INTO menus (name, path, icon, parent_id, sort_order, is_header, permission_code, created_at, updated_at) VALUES (?, '', '', NULL, ?, 1, '', datetime('now'), datetime('now'))",
+			m.Name, m.SortOrder,
+		)
+		if err != nil {
+			log.Printf("[database] 菜单 header 写入失败 (%s): %v", m.Name, err)
+			continue
+		}
+		id, _ := result.LastInsertId()
+		headerIDs[m.SortOrder] = id
+	}
+
+	// 插入子菜单
+	for _, m := range systemMenus {
+		if m.IsHeader {
+			continue
+		}
+		parentID := headerIDs[m.ParentSortOrder]
+		_, err := db.Exec(
+			"INSERT INTO menus (name, path, icon, parent_id, sort_order, is_header, permission_code, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?, datetime('now'), datetime('now'))",
+			m.Name, m.Path, m.Icon, parentID, m.SortOrder, m.PermissionCode,
+		)
+		if err != nil {
+			log.Printf("[database] 菜单种子写入失败 (%s): %v", m.Name, err)
+		}
+	}
+	log.Println("[database] 系统菜单种子已初始化")
 }
