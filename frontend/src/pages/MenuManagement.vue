@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
+import { Plus, HomeFilled, FolderOpened, Document, Menu, Files, List, Collection, DataBoard, Grid, PieChart, TrendCharts, Monitor, Setting, Tools, EditPen, Search, Connection, Key, User, Bell, Lock, Star, Link, Clock } from '@element-plus/icons-vue'
 import { listMenus, createMenu, updateMenu, deleteMenu, listPages } from '../api'
 import { useAuthStore } from '../stores/auth'
 
@@ -160,7 +160,43 @@ function onAppPageSelect(slug: string) {
   form.value.path = slug ? '/app/' + slug : ''
 }
 
-const iconHints = 'FolderOpened, Document, Setting, User, DataBoard, Grid'
+interface IconOption {
+  component: any
+  name: string
+  label: string
+}
+
+// 精选 24 个常用菜单图标
+const iconOptions: IconOption[] = [
+  // 导航/内容
+  { component: HomeFilled, name: 'HomeFilled', label: '首页' },
+  { component: FolderOpened, name: 'FolderOpened', label: '文件夹' },
+  { component: Document, name: 'Document', label: '文档' },
+  { component: Menu, name: 'Menu', label: '菜单' },
+  { component: Files, name: 'Files', label: '文件' },
+  { component: List, name: 'List', label: '列表' },
+  // 数据/表格
+  { component: Collection, name: 'Collection', label: '数据表' },
+  { component: DataBoard, name: 'DataBoard', label: '数据面板' },
+  { component: Grid, name: 'Grid', label: '网格' },
+  { component: PieChart, name: 'PieChart', label: '饼图' },
+  { component: TrendCharts, name: 'TrendCharts', label: '趋势' },
+  { component: Monitor, name: 'Monitor', label: '监控' },
+  // 系统/工具
+  { component: Setting, name: 'Setting', label: '设置' },
+  { component: Tools, name: 'Tools', label: '工具' },
+  { component: EditPen, name: 'EditPen', label: '编辑' },
+  { component: Search, name: 'Search', label: '搜索' },
+  { component: Connection, name: 'Connection', label: '连接' },
+  { component: Key, name: 'Key', label: '密钥' },
+  // 用户/状态
+  { component: User, name: 'User', label: '用户' },
+  { component: Bell, name: 'Bell', label: '通知' },
+  { component: Lock, name: 'Lock', label: '锁定' },
+  { component: Star, name: 'Star', label: '星标' },
+  { component: Link, name: 'Link', label: '链接' },
+  { component: Clock, name: 'Clock', label: '时钟' },
+]
 
 onMounted(() => {
   fetchMenus()
@@ -220,7 +256,20 @@ onMounted(() => {
           <el-input v-model="form.path" maxlength="512" placeholder="https://example.com 或 /custom-path" />
         </el-form-item>
         <el-form-item label="图标">
-          <el-input v-model="form.icon" maxlength="64" :placeholder="'如 ' + iconHints" />
+          <el-select v-model="form.icon" placeholder="选择图标" clearable style="width:100%">
+            <el-option
+              v-for="ico in iconOptions"
+              :key="ico.name"
+              :label="ico.label"
+              :value="ico.name"
+            >
+              <span style="display:flex;align-items:center;gap:8px">
+                <el-icon :size="16"><component :is="ico.component" /></el-icon>
+                <span>{{ ico.label }}</span>
+                <span style="color:var(--baas-text-muted);font-size:11px;font-family:var(--baas-code-font)">{{ ico.name }}</span>
+              </span>
+            </el-option>
+          </el-select>
         </el-form-item>
         <el-form-item label="父级菜单">
           <el-select v-model="form.parent_id" placeholder="留空为顶级菜单" style="width:100%" clearable>
@@ -257,4 +306,6 @@ onMounted(() => {
   color: #94A3B8;
   font-size: 12px;
 }
+
+/* icon-picker styles removed — using el-select with custom rendering */
 </style>
