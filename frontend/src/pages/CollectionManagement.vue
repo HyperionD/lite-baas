@@ -7,7 +7,7 @@ import {
   listCollections, createCollection, getCollection, updateCollection, deleteCollection,
   addField, updateField, deleteField,
   listData, createData, updateData as updateDataApi, deleteData as deleteDataApi,
-  listDataSources, listDataSourceTables,
+  listDataSources, listDataSourceTables, inspectTableColumns,
 } from '../api'
 import { formatTime } from '../utils/time'
 
