@@ -149,6 +149,35 @@ function onImported(payload: { datasource_id: number; source_table: string }) {
   createForm.value.source_table = payload.source_table
 }
 
+// 导入模式 - 选择数据源后加载表列表
+async function onImportDsChange(dsId: number | null) {
+  importDsId.value = dsId
+  createForm.value.datasource_id = dsId
+  if (!dsId) { importTables.value = []; importColumns.value = []; return }
+  importLoadingTables.value = true
+  try {
+    const res = await listDataSourceTables(dsId)
+    importTables.value = res.data || []
+  } catch { importTables.value = [] }
+  finally { importLoadingTables.value = false }
+}
+
+// 导入模式 - 选择表后自动填充表名、API 路径并预览字段
+async function onImportTableChange(tableName: string) {
+  createForm.value.source_table = tableName
+  createForm.value.table_name = tableName
+  if (!createForm.value.api_slug || createForm.value.api_slug === tableName) {
+    createForm.value.api_slug = tableName
+  }
+  if (!importDsId.value) return
+  importLoadingCols.value = true
+  try {
+    const res = await inspectTableColumns(importDsId.value, tableName)
+    importColumns.value = res.data || []
+  } catch { importColumns.value = [] }
+  finally { importLoadingCols.value = false }
+}
+
 // ============================================================
 // 编辑集合
 // ============================================================
