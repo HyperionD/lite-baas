@@ -12,7 +12,12 @@ import (
 // typeDefault 返回该字段类型的默认值表达式（用于 DDL 的 DEFAULT 子句）。
 func typeDefault(f Field, d dialect.Dialect) string {
 	if f.DefaultValue != nil && *f.DefaultValue != "" {
-		return *f.DefaultValue
+		userDef := *f.DefaultValue
+		// 用户输入的文本默认值自动加单引号，避免 DDL/回填时被解析为列名或表达式
+		if f.FieldType == "text" && !strings.HasPrefix(userDef, "'") {
+			return "'" + strings.ReplaceAll(userDef, "'", "''") + "'"
+		}
+		return userDef
 	}
 	switch f.FieldType {
 	case "text":
