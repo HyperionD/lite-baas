@@ -3,6 +3,7 @@ package baas
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 
@@ -85,13 +86,16 @@ func (d *DynamicCRUD) Get(tableName string, id any) (map[string]any, error) {
 	qb := d.sel().From(d.dialect.QuoteIdent(tableName)).
 		Where(d.dialect.QuoteIdent("id")+" = ?", id)
 	sqlStr, args, _ := qb.ToSql()
+	log.Printf("[DynamicCRUD] Get %s where id=%v, sql=%s", tableName, id, sqlStr)
 	rows, err := d.db.Query(sqlStr, args...)
 	if err != nil {
-		return nil, appErr.Internal("查询记录失败")
+		log.Printf("[DynamicCRUD] Get query error: %v", err)
+		return nil, appErr.Internal(fmt.Sprintf("查询记录失败: %v", err))
 	}
 	results, err := dbutil.ScanMaps(rows)
 	if err != nil {
-		return nil, appErr.Internal("查询记录失败")
+		log.Printf("[DynamicCRUD] Get scan error: %v", err)
+		return nil, appErr.Internal(fmt.Sprintf("查询记录失败: %v", err))
 	}
 	if len(results) == 0 {
 		return nil, appErr.NotFound("记录")
@@ -116,7 +120,11 @@ func (d *DynamicCRUD) Create(tableName string, data map[string]any) (map[string]
 	if err != nil {
 		return nil, appErr.Internal(fmt.Sprintf("创建记录失败: %v", err))
 	}
-	lastID, _ := result.LastInsertId()
+	lastID, err := result.LastInsertId()
+	if err != nil {
+		log.Printf("[DynamicCRUD] Create LastInsertId error: %v", err)
+	}
+	log.Printf("[DynamicCRUD] Create in %s, lastID=%d, fields=%v", tableName, lastID, validated)
 	return d.Get(tableName, lastID)
 }
 
