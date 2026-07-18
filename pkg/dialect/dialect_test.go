@@ -39,7 +39,7 @@ func TestLogicalToNative_AllDialects(t *testing.T) {
 	}
 	matrix := map[string][]tc{
 		"sqlite":   {{"text", "TEXT"}, {"integer", "INTEGER"}, {"real", "REAL"}, {"boolean", "INTEGER"}, {"time", "INTEGER"}, {"blob", "BLOB"}},
-		"mysql":    {{"text", "TEXT"}, {"integer", "BIGINT"}, {"real", "DOUBLE"}, {"boolean", "TINYINT(1)"}, {"time", "BIGINT"}, {"blob", "LONGBLOB"}},
+		"mysql":    {{"text", "VARCHAR(4000)"}, {"integer", "BIGINT"}, {"real", "DOUBLE"}, {"boolean", "TINYINT(1)"}, {"time", "BIGINT"}, {"blob", "LONGBLOB"}},
 		"postgres": {{"text", "TEXT"}, {"integer", "BIGINT"}, {"real", "DOUBLE PRECISION"}, {"boolean", "SMALLINT"}, {"time", "BIGINT"}, {"blob", "BYTEA"}},
 		"dm":       {{"text", "VARCHAR2(4000)"}, {"integer", "NUMBER(19)"}, {"real", "NUMBER(19,6)"}, {"boolean", "SMALLINT"}, {"time", "BIGINT"}, {"blob", "BLOB"}},
 	}

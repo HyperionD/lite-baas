@@ -76,12 +76,8 @@ func generateCreateTableSQL(tableName string, fields []Field, d dialect.Dialect)
 	cols = append(cols, d.AutoIncrementPK())
 
 	for _, f := range fields {
-		nativeType := d.LogicalToNative(f.FieldType)
-		col := fmt.Sprintf("%s %s", d.QuoteIdent(f.ColumnName), nativeType)
-		def := typeDefault(f, d)
-		if isLiteralDefault(def) && !mySQLTypeNoDefault(nativeType, d) {
-			col += " NOT NULL DEFAULT " + def
-		}
+		col := fmt.Sprintf("%s %s NOT NULL DEFAULT %s",
+			d.QuoteIdent(f.ColumnName), d.LogicalToNative(f.FieldType), typeDefault(f, d))
 		if f.Unique {
 			col += " UNIQUE"
 		}
@@ -96,10 +92,9 @@ func generateCreateTableSQL(tableName string, fields []Field, d dialect.Dialect)
 
 // generateAddColumnSQL 生成方言化 ALTER TABLE ADD COLUMN。
 func generateAddColumnSQL(tableName string, f Field, d dialect.Dialect) string {
-	nativeType := d.LogicalToNative(f.FieldType)
-	col := fmt.Sprintf("%s %s", d.QuoteIdent(f.ColumnName), nativeType)
+	col := fmt.Sprintf("%s %s", d.QuoteIdent(f.ColumnName), d.LogicalToNative(f.FieldType))
 	def := typeDefault(f, d)
-	if isLiteralDefault(def) && !mySQLTypeNoDefault(nativeType, d) {
+	if isLiteralDefault(def) {
 		col += " NOT NULL DEFAULT " + def
 	}
 	if f.Unique {
@@ -170,20 +165,6 @@ func sanitizeSlug(s string) string {
 		s = "unnamed"
 	}
 	return s
-}
-
-// mySQLTypeNoDefault 判断 MySQL 中该类型是否禁止 DEFAULT 子句。
-// MySQL 不允许 TEXT、BLOB、GEOMETRY、JSON 列有默认值。
-// 其他数据库无此限制。
-func mySQLTypeNoDefault(nativeType string, d dialect.Dialect) bool {
-	if d.Driver() != "mysql" {
-		return false
-	}
-	upper := strings.ToUpper(nativeType)
-	return strings.Contains(upper, "TEXT") ||
-		strings.Contains(upper, "BLOB") ||
-		strings.Contains(upper, "GEOMETRY") ||
-		strings.Contains(upper, "JSON")
 }
 
 // isReserved 检查字段名是否为系统保留字。

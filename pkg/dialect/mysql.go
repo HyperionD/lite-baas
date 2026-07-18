@@ -17,7 +17,7 @@ func (MySQLDialect) QuoteIdent(name string) string {
 func (MySQLDialect) LogicalToNative(t string) string {
 	switch t {
 	case "text":
-		return "TEXT"
+		return "VARCHAR(4000)"
 	case "integer":
 		return "BIGINT"
 	case "real":
