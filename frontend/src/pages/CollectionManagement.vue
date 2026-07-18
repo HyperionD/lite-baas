@@ -890,7 +890,7 @@ onMounted(() => {
       <template #footer>
         <el-button @click="createDialogVisible = false">取消</el-button>
         <el-button v-if="createActiveStep === 'fields'" @click="createActiveStep = 'basic'">上一步</el-button>
-        <el-button v-if="createActiveStep === 'basic'" type="primary" @click="createActiveStep = 'fields'" :disabled="!createForm.table_name">
+        <el-button v-if="createActiveStep === 'basic'" type="primary" @click="createActiveStep = 'fields'" :disabled="createForm.mode === 'create' ? !createForm.table_name : !createForm.datasource_id">
           下一步
         </el-button>
         <el-button v-if="createActiveStep === 'fields'" type="primary" @click="handleCreateCollection">
