@@ -50,12 +50,17 @@ router.beforeEach(async (to, _from, next) => {
         authStore.setAuth(token, resp.data.user, userPerms)
         if (userRoles) authStore.setRoles(userRoles)
       } catch (e: any) {
-        // 仅 401 才清除 token（token 过期/无效）
         if (e?.response?.status === 401) {
+          // 401 = token 过期/无效，清除并跳转登录
           localStorage.removeItem('token')
           sessionStorage.removeItem('token')
+          next({ path: '/login', query: { redirect: to.fullPath } })
+          return
         }
-        next({ path: '/login', query: { redirect: to.fullPath } })
+        // 非 401 错误（500/网络异常），不中断导航
+        // 清空权限让页面自行处理无权限状态
+        authStore.setPermissions([])
+        next()
         return
       }
     }
