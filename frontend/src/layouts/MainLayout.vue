@@ -220,7 +220,7 @@ function handleLogout() {
               @click="handleMenuClick(child)"
               :title="child.name"
             >
-              <div class="nav-dot" />
+              <component :is="resolveIcon(child.icon)" class="nav-icon" />
               <transition name="fade">
                 <span v-show="!collapsed" class="nav-label">{{ child.name }}</span>
               </transition>
@@ -465,21 +465,20 @@ function handleLogout() {
 }
 
 .nav-item-child {
-  padding-left: 38px !important;
+  padding-left: 40px !important;
   font-size: 13px;
   height: 34px;
 }
 
-.nav-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #CBD5E1;
-  flex-shrink: 0;
+.nav-item-child .nav-icon {
+  width: 14px;
+  height: 14px;
+  opacity: 0.5;
 }
 
-.nav-item-child.active .nav-dot {
-  background: #6366F1;
+.nav-item-child.active .nav-icon {
+  opacity: 1;
+  color: #6366F1;
 }
 
 /* ===== Sidebar Footer ===== */
