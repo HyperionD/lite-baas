@@ -98,18 +98,15 @@ func (h *CollectionHandler) Create(c *gin.Context) {
 		if !hasID && req.AutoAddID {
 			log.Printf("[collection] 表 %s 缺少 id 列，正在自动添加...", req.SourceTable)
 
-			// MySQL 需要两步操作（ADD COLUMN + ADD PRIMARY KEY），其他数据库用单步
+			// MySQL 需要在一个 ALTER TABLE 语句中同时 ADD COLUMN + ADD PRIMARY KEY，
+			// 因为 AUTO_INCREMENT 列必须同时定义为 KEY。
+			// 其他数据库（PostgreSQL 等）可用单步 ADD COLUMN。
 			if client.Dialect.Driver() == "mysql" {
-				_, err := client.DB.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN id BIGINT AUTO_INCREMENT NOT NULL",
+				_, err := client.DB.Exec(fmt.Sprintf(
+					"ALTER TABLE %s ADD COLUMN id BIGINT AUTO_INCREMENT NOT NULL, ADD PRIMARY KEY (id)",
 					client.Dialect.QuoteIdent(req.SourceTable)))
 				if err != nil {
 					httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("自动添加 id 列失败: %v", err)))
-					return
-				}
-				_, err = client.DB.Exec(fmt.Sprintf("ALTER TABLE %s ADD PRIMARY KEY (id)",
-					client.Dialect.QuoteIdent(req.SourceTable)))
-				if err != nil {
-					httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("设置主键失败: %v", err)))
 					return
 				}
 			} else {
