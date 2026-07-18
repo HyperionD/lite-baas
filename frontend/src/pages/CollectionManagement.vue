@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Refresh, Delete, Edit, Search } from '@element-plus/icons-vue'
+import { Plus, Refresh, Delete, Edit, Search, Download, Collection } from '@element-plus/icons-vue'
 import ImportCollectionDialog from '../components/ImportCollectionDialog.vue'
 import { useAuthStore } from '../stores/auth'
 import {
@@ -12,12 +12,37 @@ import {
 } from '../api'
 import { formatTime } from '../utils/time'
 
-// ===== 集合管理 =====
+// ============================================================
+// 类型映射（用于字段标签颜色和图标展示）
+// ============================================================
+const fieldTypeMeta: Record<string, { label: string; color: string; bg: string }> = {
+  text:    { label: '文本', color: '#6366F1', bg: '#EEF2FF' },
+  integer: { label: '整数', color: '#059669', bg: '#ECFDF5' },
+  real:    { label: '浮点', color: '#D97706', bg: '#FFFBEB' },
+  boolean: { label: '布尔', color: '#DC2626', bg: '#FEF2F2' },
+  time:    { label: '时间', color: '#0891B2', bg: '#ECFEFF' },
+  blob:    { label: '二进制', color: '#6B7280', bg: '#F3F4F6' },
+}
+
+// ============================================================
+// 集合管理
+// ============================================================
 const collections = ref<any[]>([])
 const collectionsLoading = ref(false)
 const activeCollectionId = ref<number | null>(null)
 const dsList = ref<any[]>([])
 const importVisible = ref(false)
+const collectionSearch = ref('')
+
+const filteredCollections = computed(() => {
+  if (!collectionSearch.value) return collections.value
+  const q = collectionSearch.value.toLowerCase()
+  return collections.value.filter((c: any) =>
+    c.table_name?.toLowerCase().includes(q) ||
+    c.api_slug?.toLowerCase().includes(q) ||
+    c.description?.toLowerCase().includes(q)
+  )
+})
 
 const activeCollection = computed(() => {
   return collections.value.find(c => c.id === activeCollectionId.value) || null
@@ -42,8 +67,11 @@ async function loadDs() {
   } catch { /* ignore */ }
 }
 
-// ===== 创建集合对话框 =====
+// ============================================================
+// 创建集合
+// ============================================================
 const createDialogVisible = ref(false)
+const createActiveStep = ref('basic')
 const createForm = ref({
   table_name: '',
   api_slug: '',
@@ -103,6 +131,7 @@ function handleCreateCollectionClick() {
     ElMessage.warning('无权限：暂无数据表创建权限')
     return
   }
+  createActiveStep.value = 'basic'
   createDialogVisible.value = true
 }
 
@@ -119,7 +148,9 @@ function onImported(payload: { datasource_id: number; source_table: string }) {
   createForm.value.source_table = payload.source_table
 }
 
-// ===== 编辑集合对话框 =====
+// ============================================================
+// 编辑集合
+// ============================================================
 const editDialogVisible = ref(false)
 const editForm = ref({ api_slug: '', description: '' })
 const editFields = ref<any[]>([])
@@ -132,7 +163,7 @@ function openEditDialog(col: any) {
     return
   }
   editingCollectionId.value = col.id
-  activeCollectionId.value = col.id  // 确保选中该集合
+  activeCollectionId.value = col.id
   editForm.value = { api_slug: col.api_slug || '', description: col.description || '' }
   editFields.value = (col.fields || []).map((f: any) => ({ ...f }))
   editNewField.value = { name: '', field_type: 'text', default_value: '' }
@@ -148,7 +179,6 @@ async function handleAddFieldInEdit() {
   try {
     await addField(editingCollectionId.value, editNewField.value)
     ElMessage.success('字段已添加')
-    // 刷新字段列表
     await refreshActiveCollection()
     editFields.value = (activeCollection.value?.fields || []).map((f: any) => ({ ...f }))
     editNewField.value = { name: '', field_type: 'text', default_value: '' }
@@ -203,10 +233,15 @@ async function handleDeleteCollection(col: any) {
 function selectCollection(col: any) {
   activeCollectionId.value = col.id
   dataPage.value = 1
+  dataSearchField.value = ''
+  dataSearchQuery.value = ''
+  selectedRows.value = []
   fetchData()
 }
 
-// ===== 字段管理 =====
+// ============================================================
+// 字段管理
+// ============================================================
 const fieldAddDialogVisible = ref(false)
 const fieldAddForm = ref({ name: '', field_type: 'text', default_value: '' })
 const fieldEditDialogVisible = ref(false)
@@ -265,26 +300,39 @@ async function refreshActiveCollection() {
   } catch { /* ignore */ }
 }
 
-// ===== 数据浏览 =====
+// ============================================================
+// 数据浏览 - 搜索
+// ============================================================
 const dataRows = ref<any[]>([])
 const dataTotal = ref(0)
 const dataPage = ref(1)
 const dataPageSize = ref(20)
 const dataLoading = ref(false)
-const dataSearch = ref('')
+const dataSearchField = ref('')
+const dataSearchQuery = ref('')
 
 const apiSlug = computed(() => activeCollection.value?.api_slug || '')
+
+// 所有可搜索字段（文本+整数+浮点+时间）
+const searchableFields = computed(() => {
+  if (!activeCollection.value?.fields) return []
+  return activeCollection.value.fields.filter((f: any) =>
+    ['text', 'integer', 'real', 'time'].includes(f.field_type)
+  )
+})
 
 async function fetchData() {
   if (!activeCollection.value) return
   dataLoading.value = true
   try {
     const params: Record<string, any> = { page: dataPage.value, page_size: dataPageSize.value }
-    if (dataSearch.value) {
-      // 对第一个字符串类型字段做模糊搜索
+    if (dataSearchField.value && dataSearchQuery.value) {
+      params[`${dataSearchField.value}__contains`] = dataSearchQuery.value
+    } else if (dataSearchQuery.value && !dataSearchField.value) {
+      // 未指定字段时，搜索第一个文本字段
       const firstStr = activeCollection.value.fields?.find((f: any) => f.field_type === 'text')
       if (firstStr) {
-        params[`${firstStr.column_name}__contains`] = dataSearch.value
+        params[`${firstStr.column_name}__contains`] = dataSearchQuery.value
       }
     }
     const res = await listData(apiSlug.value, params)
@@ -297,7 +345,86 @@ async function fetchData() {
   }
 }
 
-// ===== 数据 CRUD 对话框 =====
+function onSearch() {
+  dataPage.value = 1
+  fetchData()
+}
+
+function onSearchClear() {
+  dataSearchField.value = ''
+  dataSearchQuery.value = ''
+  dataPage.value = 1
+  fetchData()
+}
+
+// ============================================================
+// 行选择 + 批量操作
+// ============================================================
+const selectedRows = ref<number[]>([])
+
+function handleSelectChange(selection: any[]) {
+  selectedRows.value = selection.map((r: any) => r.id)
+}
+
+async function handleBatchDelete() {
+  if (selectedRows.value.length === 0) return
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除选中的 ${selectedRows.value.length} 条记录吗？此操作不可恢复。`,
+      '批量删除确认',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
+    )
+    for (const id of selectedRows.value) {
+      await deleteDataApi(apiSlug.value, id)
+    }
+    ElMessage.success(`已删除 ${selectedRows.value.length} 条记录`)
+    selectedRows.value = []
+    fetchData()
+  } catch { /* cancelled */ }
+}
+
+// ============================================================
+// 数据导出 CSV
+// ============================================================
+function exportCSV() {
+  if (!activeCollection.value || dataRows.value.length === 0) {
+    ElMessage.warning('没有可导出的数据')
+    return
+  }
+  const fields = activeCollection.value.fields || []
+  const headers = ['ID', ...fields.map((f: any) => f.name), '创建时间', '更新时间']
+  const rows = dataRows.value.map((row: any) => {
+    return [
+      row.id,
+      ...fields.map((f: any) => {
+        const val = row[f.column_name]
+        if (f.field_type === 'time') return formatTimestamp(val)
+        if (f.field_type === 'boolean') return val === 0 ? '否' : '是'
+        return val ?? ''
+      }),
+      row.created_at || '',
+      row.updated_at || '',
+    ]
+  })
+
+  const csvContent = [
+    headers.join(','),
+    ...rows.map((r: any[]) => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')),
+  ].join('\n')
+
+  const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${activeCollection.value.table_name}_${new Date().toISOString().slice(0, 10)}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+  ElMessage.success('数据已导出')
+}
+
+// ============================================================
+// 数据 CRUD 对话框
+// ============================================================
 const dataDialogVisible = ref(false)
 const dataDialogTitle = ref('创建记录')
 const dataForm = ref<Record<string, any>>({})
@@ -307,7 +434,6 @@ function openCreateData() {
   editingDataId.value = null
   dataDialogTitle.value = '创建记录'
   dataForm.value = {}
-  // 时间字段默认值为当前时间戳
   if (activeCollection.value?.fields) {
     const now = Math.floor(Date.now() / 1000)
     for (const f of activeCollection.value.fields) {
@@ -319,10 +445,8 @@ function openCreateData() {
   dataDialogVisible.value = true
 }
 
-// 时间戳格式化（支持 Unix 秒时间戳或 ISO 字符串）
 function formatTimestamp(ts: any): string {
   if (ts === 0 || ts === null || ts === undefined) return ''
-  // Unix 秒时间戳
   if (typeof ts === 'number' || (typeof ts === 'string' && /^\d+$/.test(ts))) {
     const n = Number(ts)
     if (!n || isNaN(n)) return String(ts)
@@ -332,7 +456,6 @@ function formatTimestamp(ts: any): string {
     const beijing = new Date(d.getTime() + 8 * 60 * 60 * 1000)
     return `${beijing.getUTCFullYear()}-${pad(beijing.getUTCMonth() + 1)}-${pad(beijing.getUTCDate())} ${pad(beijing.getUTCHours())}:${pad(beijing.getUTCMinutes())}:${pad(beijing.getUTCSeconds())}`
   }
-  // ISO 字符串
   return formatTime(ts)
 }
 
@@ -341,12 +464,10 @@ function timeFieldValue(columnName: string): any {
   if (!ts || ts === 0) return null
   const n = typeof ts === 'string' ? parseInt(ts, 10) : Number(ts)
   if (!n || isNaN(n)) return null
-  // el-date-picker with value-format="x" expects milliseconds
   return n * 1000
 }
 
 function onTimeFieldChange(columnName: string, date: any) {
-  // el-date-picker with value-format="x" returns Unix milliseconds or null
   dataForm.value[columnName] = date ? Math.floor(Number(date) / 1000) : 0
 }
 
@@ -367,7 +488,6 @@ function openEditData(row: any) {
 async function handleSaveData() {
   if (!apiSlug.value) return
   try {
-    // 过滤掉系统字段
     const payload: Record<string, any> = {}
     for (const key of Object.keys(dataForm.value)) {
       if (!['id', 'created_at', 'updated_at'].includes(key)) {
@@ -401,7 +521,9 @@ async function handleDeleteData(id: number) {
   } catch { /* cancelled */ }
 }
 
-// ===== Schema 信息 =====
+// ============================================================
+// Schema & API Doc
+// ============================================================
 const schemaDialogVisible = ref(false)
 const apiDocDialogVisible = ref(false)
 const systemFields = [
@@ -421,23 +543,21 @@ const dsMap = computed(() => {
 const queryParams = [
   { param: 'page', type: 'int', desc: '页码，从 1 开始（默认 1）' },
   { param: 'page_size', type: 'int', desc: '每页条数（默认 20，最大 100）' },
-  { param: 'sort', type: 'string', desc: '排序字段，前缀 - 表示降序，如 -created_at' },
+  { param: 'sort', type: 'string', desc: '排序字段，前缀 - 表示降序' },
   { param: '<field>__eq', type: 'any', desc: '等于' },
   { param: '<field>__neq', type: 'any', desc: '不等于' },
   { param: '<field>__gt', type: 'any', desc: '大于' },
   { param: '<field>__gte', type: 'any', desc: '大于等于' },
   { param: '<field>__lt', type: 'any', desc: '小于' },
   { param: '<field>__lte', type: 'any', desc: '小于等于' },
-  { param: '<field>__contains', type: 'string', desc: '包含（LIKE %%val%%）' },
+  { param: '<field>__contains', type: 'string', desc: '包含' },
   { param: '<field>__startswith', type: 'string', desc: '以...开头' },
   { param: '<field>__endswith', type: 'string', desc: '以...结尾' },
   { param: '<field>__in', type: 'string', desc: '在列表中（逗号分隔）' },
   { param: '<field>__isnull', type: 'bool', desc: '是否为空' },
 ]
 
-const apiBaseURL = computed(() => {
-  return `/api/v1/data/${apiSlug.value}`
-})
+const apiBaseURL = computed(() => `/api/v1/data/${apiSlug.value}`)
 
 onMounted(() => {
   fetchCollections()
@@ -447,30 +567,45 @@ onMounted(() => {
 
 <template>
   <div class="page-container">
-    <div class="page-header">
-      <el-button type="primary" :icon="Plus" @click="handleCreateCollectionClick">创建数据表</el-button>
-    </div>
     <div class="page-body">
     <div class="cm-body">
-      <!-- 左侧：集合列表 -->
+      <!-- ========== 左侧：集合列表 ========== -->
       <div class="cm-left">
         <div class="cm-left-header">
-          <span class="cm-left-title">数据表列表</span>
-          <el-button size="small" text :icon="Refresh" @click="fetchCollections" :loading="collectionsLoading" />
+          <span class="cm-left-title">数据表</span>
+          <div class="cm-left-actions">
+            <el-button size="small" text :icon="Refresh" @click="fetchCollections" :loading="collectionsLoading" />
+          </div>
         </div>
-        <el-scrollbar height="calc(100vh - 200px)">
-          <div v-if="!collections.length && !collectionsLoading" class="cm-empty">暂无数据表，点击上方按钮创建</div>
+        <div class="cm-left-create">
+          <el-button type="primary" :icon="Plus" @click="handleCreateCollectionClick" style="width:100%">创建数据表</el-button>
+        </div>
+        <!-- 集合搜索 -->
+        <div class="cm-left-search">
+          <el-input
+            v-model="collectionSearch"
+            placeholder="搜索数据表…"
+            size="small"
+            clearable
+            :prefix-icon="Search"
+          />
+        </div>
+        <el-scrollbar height="calc(100vh - 280px)">
+          <div v-if="filteredCollections.length === 0 && !collectionsLoading" class="cm-empty">
+            <template v-if="collectionSearch">未找到匹配的数据表</template>
+            <template v-else>暂无数据表，点击上方按钮创建</template>
+          </div>
           <div
-            v-for="col in collections"
+            v-for="col in filteredCollections"
             :key="col.id"
             class="cm-col-item"
             :class="{ active: activeCollectionId === col.id }"
             @click="selectCollection(col)"
           >
             <div class="cm-col-name">{{ col.table_name }}</div>
-            <div class="cm-col-meta">{{ col.fields?.length || 0 }} 个字段</div>
-            <div class="cm-col-meta" v-if="col.datasource_id" style="font-size:11px;color:#74b9ff">
-              {{ dsMap[col.datasource_id] || '数据源#' + col.datasource_id }}
+            <div class="cm-col-meta">
+              <span>{{ col.fields?.length || 0 }} 个字段</span>
+              <span v-if="col.datasource_id" class="cm-col-ds">{{ dsMap[col.datasource_id] || '数据源' }}</span>
             </div>
             <div class="cm-col-actions">
               <el-button size="small" text :icon="Edit" @click.stop="openEditDialog(col)" />
@@ -480,51 +615,102 @@ onMounted(() => {
         </el-scrollbar>
       </div>
 
-      <!-- 右侧：详情 + 数据 -->
+      <!-- ========== 右侧：详情 + 数据 ========== -->
       <div class="cm-right">
         <template v-if="activeCollection">
+          <!-- 表头信息 -->
           <div class="cm-detail-header">
             <div>
               <h3>{{ activeCollection.table_name }}</h3>
-              <span class="cm-api-slug">API: {{ apiBaseURL }}</span>
-              <span v-if="activeCollection.datasource_id" class="cm-api-slug" style="margin-left:12px">
-                数据源: {{ dsMap[activeCollection.datasource_id] || '数据源#' + activeCollection.datasource_id }}
-              </span>
+              <div class="cm-detail-meta">
+                <span class="cm-api-slug">API: {{ apiBaseURL }}</span>
+                <span v-if="activeCollection.datasource_id" class="cm-api-slug" style="margin-left:12px">
+                  数据源: {{ dsMap[activeCollection.datasource_id] || '数据源#' + activeCollection.datasource_id }}
+                </span>
+              </div>
             </div>
-            <div style="display:flex;gap:8px">
-              <el-button size="small" @click="schemaDialogVisible = true">Schema</el-button>
-              <el-button size="small" @click="apiDocDialogVisible = true">API 文档</el-button>
-              <el-button size="small" @click="fieldAddDialogVisible = true" :icon="Plus">添加字段</el-button>
+            <div class="cm-detail-actions">
+              <el-button size="small" @click="schemaDialogVisible = true">结构</el-button>
+              <el-button size="small" @click="apiDocDialogVisible = true">API</el-button>
+              <el-button size="small" :icon="Plus" @click="fieldAddDialogVisible = true">添加字段</el-button>
             </div>
           </div>
 
-          <!-- 字段列表 -->
+          <!-- 字段标签 -->
           <div class="cm-field-list">
-            <el-tag v-for="f in activeCollection.fields" :key="f.id" size="small" style="margin:2px;cursor:pointer"
-              @click="openFieldEdit(f)">
-              {{ f.name }} <span style="color:#8c8c8c">({{ f.field_type }})</span>
+            <el-tag
+              v-for="f in activeCollection.fields"
+              :key="f.id"
+              size="small"
+              :style="{
+                cursor:'pointer', margin:'2px',
+                background: fieldTypeMeta[f.field_type]?.bg || '#F3F4F6',
+                borderColor: fieldTypeMeta[f.field_type]?.color || '#D1D5DB',
+                color: fieldTypeMeta[f.field_type]?.color || '#374151'
+              }"
+              @click="openFieldEdit(f)"
+            >
+              {{ f.name }}
+              <span style="opacity:0.6;margin-left:2px">{{ fieldTypeMeta[f.field_type]?.label || f.field_type }}</span>
             </el-tag>
             <el-tag v-for="f in systemFields" :key="f.column_name" size="small" type="info" style="margin:2px">
-              {{ f.name }} (系统)
+              {{ f.name }}
             </el-tag>
           </div>
 
           <!-- 数据操作栏 -->
           <div class="cm-data-toolbar">
-            <el-input v-model="dataSearch" placeholder="搜索..." size="small" style="width:200px" clearable
-              @keyup.enter="fetchData" @clear="fetchData">
-              <template #prefix><el-icon><Search /></el-icon></template>
-            </el-input>
-            <div style="display:flex;gap:8px">
+            <div class="cm-search-group">
+              <el-select
+                v-model="dataSearchField"
+                placeholder="字段"
+                size="small"
+                clearable
+                style="width:140px"
+                @change="onSearch"
+              >
+                <el-option
+                  v-for="f in searchableFields"
+                  :key="f.column_name"
+                  :label="f.name"
+                  :value="f.column_name"
+                />
+              </el-select>
+              <el-input
+                v-model="dataSearchQuery"
+                :placeholder="dataSearchField ? '搜索 ' + (searchableFields.find(f=>f.column_name===dataSearchField)?.name || '') : '搜索…'"
+                size="small"
+                style="width:200px"
+                clearable
+                @keyup.enter="onSearch"
+                @clear="onSearchClear"
+              >
+                <template #prefix><el-icon><Search /></el-icon></template>
+              </el-input>
+            </div>
+            <div class="cm-toolbar-actions">
+              <el-button v-if="selectedRows.length > 0" size="small" type="danger" :icon="Delete" @click="handleBatchDelete">
+                删除 {{ selectedRows.length }} 项
+              </el-button>
+              <el-button size="small" :icon="Download" @click="exportCSV" :disabled="dataRows.length === 0">
+                导出 CSV
+              </el-button>
               <el-button size="small" :icon="Refresh" @click="fetchData" :loading="dataLoading" />
-              <el-button size="small" type="primary" :icon="Plus" @click="openCreateData">创建记录</el-button>
+              <el-button size="small" type="primary" :icon="Plus" @click="openCreateData">创建</el-button>
             </div>
           </div>
 
           <!-- 数据表格 -->
-          <el-table v-loading="dataLoading" :data="dataRows" stripe border size="small"
-            style="flex:1;min-height:0" max-height="calc(100vh - 380px)">
-            <el-table-column type="index" width="50" label="#" />
+          <el-table
+            v-loading="dataLoading"
+            :data="dataRows"
+            stripe border size="small"
+            style="flex:1;min-height:0"
+            max-height="calc(100vh - 400px)"
+            @selection-change="handleSelectChange"
+          >
+            <el-table-column type="selection" width="40" />
+            <el-table-column type="index" width="45" label="#" />
             <el-table-column v-for="f in activeCollection.fields" :key="f.id" :label="f.name" min-width="120">
               <template #default="{ row }">
                 <span v-if="f.field_type === 'time'">{{ formatTimestamp(row[f.column_name]) }}</span>
@@ -532,10 +718,10 @@ onMounted(() => {
                 <span v-else>{{ row[f.column_name] }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="创建时间" width="160">
+            <el-table-column label="创建时间" width="150">
               <template #default="{ row }">{{ formatTimestamp(row.created_at) }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="160" fixed="right">
+            <el-table-column label="操作" width="150" fixed="right">
               <template #default="{ row }">
                 <el-button size="small" link @click="openViewData(row)">查看</el-button>
                 <el-button size="small" link @click="openEditData(row)">编辑</el-button>
@@ -544,76 +730,110 @@ onMounted(() => {
             </el-table-column>
           </el-table>
 
-          <!-- 分页 -->
+          <!-- 分页 + 总数 -->
           <div class="cm-pagination">
-            <el-pagination v-model:current-page="dataPage" v-model:page-size="dataPageSize"
-              :total="dataTotal" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-              small @change="fetchData" />
+            <span class="cm-total-label">共 {{ dataTotal }} 条</span>
+            <el-pagination
+              v-model:current-page="dataPage"
+              v-model:page-size="dataPageSize"
+              :total="dataTotal"
+              :page-sizes="[10, 20, 50, 100]"
+              layout="sizes, prev, pager, next"
+              small
+              @change="fetchData"
+            />
           </div>
         </template>
 
-        <!-- 未选择集合 -->
+        <!-- 未选择集合 - 空状态引导 -->
         <div v-else class="cm-no-selection">
-          <p>选择一个数据表查看详情和数据</p>
+          <div class="cm-no-selection-icon">
+            <el-icon :size="48" color="#D6D3D1"><Collection /></el-icon>
+          </div>
+          <h3>选择一个数据表</h3>
+          <p>从左侧列表选择一个数据表，查看和编辑数据</p>
+          <el-button type="primary" :icon="Plus" @click="handleCreateCollectionClick">创建新数据表</el-button>
         </div>
       </div>
     </div>
 
-    <!-- 创建集合对话框 -->
+    <!-- ========== 创建集合对话框（两步） ========== -->
     <el-dialog v-model="createDialogVisible" title="创建数据表" width="600px" destroy-on-close>
-      <el-form label-width="100px">
-        <el-form-item label="表名" required>
-          <el-input v-model="createForm.table_name" maxlength="128" placeholder="支持中文，如：用户表" />
-        </el-form-item>
-        <el-form-item label="API路径">
-          <el-input v-model="createForm.api_slug" maxlength="128" placeholder="默认同表名" />
-        </el-form-item>
-        <el-form-item label="描述">
-          <el-input v-model="createForm.description" type="textarea" :rows="2" />
-        </el-form-item>
-        <el-form-item label="模式">
-          <el-radio-group v-model="createForm.mode">
-            <el-radio value="create">新建表</el-radio>
-            <el-radio value="import">导入已有表</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="数据源">
-          <el-select v-model="createForm.datasource_id" clearable placeholder="本地 SQLite" style="width:100%">
-            <el-option v-for="s in dsList" :key="s.id" :label="s.name" :value="s.id" />
-          </el-select>
-        </el-form-item>
-        <template v-if="createForm.mode === 'import'">
-          <el-form-item label="源表">
-            <el-button @click="importVisible = true">选择已有表…</el-button>
-            <span v-if="createForm.source_table" class="ml-2" style="margin-left:8px;color:#909399">{{ createForm.source_table }}</span>
+      <el-steps :active="createActiveStep === 'basic' ? 0 : 1" simple style="margin-bottom:20px">
+        <el-step title="基本信息" />
+        <el-step :title="createForm.mode === 'import' ? '选择源表' : '字段定义'" />
+      </el-steps>
+
+      <!-- 步骤1: 基本信息 -->
+      <template v-if="createActiveStep === 'basic'">
+        <el-form label-width="100px">
+          <el-form-item label="表名" required>
+            <el-input v-model="createForm.table_name" maxlength="128" placeholder="支持中文，如：用户表" />
           </el-form-item>
-        </template>
-        <template v-if="createForm.mode === 'create'">
-        <el-form-item label="字段定义">
-          <div style="width:100%">
-            <div v-for="(f, i) in createForm.fields" :key="i" style="display:flex;gap:8px;margin-bottom:4px">
-              <el-input v-model="f.name" placeholder="字段名" size="small" style="flex:2" />
-              <el-select v-model="f.field_type" size="small" style="flex:1" @change="onFieldTypeChange(f)">
-                <el-option label="文本" value="text" />
-                <el-option label="整数" value="integer" />
-                <el-option label="浮点数" value="real" />
-                <el-option label="布尔" value="boolean" />
-                <el-option label="时间" value="time" />
-                <el-option label="二进制" value="blob" />
-              </el-select>
-              <el-input v-model="f.default_value" placeholder="默认值" size="small" style="flex:1" />
-              <el-button size="small" text type="danger" @click="removeFieldRow(i)" :disabled="createForm.fields.length <= 1">×</el-button>
-            </div>
-            <el-button size="small" text @click="addFieldRow">+ 添加字段</el-button>
-          </div>
-        </el-form-item>
+          <el-form-item label="API路径">
+            <el-input v-model="createForm.api_slug" maxlength="128" placeholder="默认同表名" />
+          </el-form-item>
+          <el-form-item label="描述">
+            <el-input v-model="createForm.description" type="textarea" :rows="2" />
+          </el-form-item>
+          <el-form-item label="模式">
+            <el-radio-group v-model="createForm.mode">
+              <el-radio value="create">新建表</el-radio>
+              <el-radio value="import">导入已有表</el-radio>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="数据源">
+            <el-select v-model="createForm.datasource_id" clearable placeholder="本地 SQLite" style="width:100%">
+              <el-option v-for="s in dsList" :key="s.id" :label="s.name" :value="s.id" />
+            </el-select>
+          </el-form-item>
+        </el-form>
       </template>
-      </el-form>
+
+      <!-- 步骤2: 字段定义 / 导入 -->
+      <template v-if="createActiveStep === 'fields'">
+        <template v-if="createForm.mode === 'import'">
+          <el-form label-width="100px">
+            <el-form-item label="源表">
+              <el-button @click="importVisible = true">选择已有表…</el-button>
+              <span v-if="createForm.source_table" style="margin-left:8px;color:var(--baas-text-secondary)">{{ createForm.source_table }}</span>
+            </el-form-item>
+          </el-form>
+        </template>
+        <template v-else>
+          <el-form label-width="100px">
+            <el-form-item label="字段定义">
+              <div style="width:100%">
+                <div v-for="(f, i) in createForm.fields" :key="i" style="display:flex;gap:8px;margin-bottom:4px">
+                  <el-input v-model="f.name" placeholder="字段名" size="small" style="flex:2" />
+                  <el-select v-model="f.field_type" size="small" style="flex:1" @change="onFieldTypeChange(f)">
+                    <el-option label="文本" value="text" />
+                    <el-option label="整数" value="integer" />
+                    <el-option label="浮点数" value="real" />
+                    <el-option label="布尔" value="boolean" />
+                    <el-option label="时间" value="time" />
+                    <el-option label="二进制" value="blob" />
+                  </el-select>
+                  <el-input v-model="f.default_value" placeholder="默认值" size="small" style="flex:1" />
+                  <el-button size="small" text type="danger" @click="removeFieldRow(i)" :disabled="createForm.fields.length <= 1">×</el-button>
+                </div>
+                <el-button size="small" text @click="addFieldRow">+ 添加字段</el-button>
+              </div>
+            </el-form-item>
+          </el-form>
+        </template>
+      </template>
 
       <ImportCollectionDialog v-model:visible="importVisible" @imported="onImported" />
       <template #footer>
         <el-button @click="createDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleCreateCollection" :disabled="!createForm.table_name">创建</el-button>
+        <el-button v-if="createActiveStep === 'fields'" @click="createActiveStep = 'basic'">上一步</el-button>
+        <el-button v-if="createActiveStep === 'basic'" type="primary" @click="createActiveStep = 'fields'" :disabled="!createForm.table_name">
+          下一步
+        </el-button>
+        <el-button v-if="createActiveStep === 'fields'" type="primary" @click="handleCreateCollection">
+          创建
+        </el-button>
       </template>
     </el-dialog>
 
@@ -630,12 +850,15 @@ onMounted(() => {
           <div style="width:100%">
             <div v-for="(f, i) in editFields" :key="i" style="display:flex;gap:8px;margin-bottom:4px;align-items:center">
               <span style="flex:2;font-size:13px">{{ f.name }}</span>
-              <el-tag size="small" type="info">{{ f.field_type }}</el-tag>
-              <span style="font-size:12px;color:#8c8c8c;flex:1;text-align:right">{{ f.default_value || '类型默认' }}</span>
+              <el-tag size="small" :style="{
+                background: fieldTypeMeta[f.field_type]?.bg || '#F3F4F6',
+                borderColor: fieldTypeMeta[f.field_type]?.color || '#D1D5DB',
+                color: fieldTypeMeta[f.field_type]?.color || '#374151'
+              }">{{ fieldTypeMeta[f.field_type]?.label || f.field_type }}</el-tag>
+              <span style="font-size:12px;color:#A8A29E;flex:1;text-align:right">{{ f.default_value || '类型默认' }}</span>
               <el-button size="small" text type="danger" @click="handleDeleteFieldInEdit(f)">删除</el-button>
             </div>
-            <!-- 内联添加字段 -->
-            <div style="display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1px dashed #e8e8e8">
+            <div style="display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--baas-border-light)">
               <el-input v-model="editNewField.name" placeholder="字段名" size="small" style="flex:2" />
               <el-select v-model="editNewField.field_type" size="small" style="flex:1" @change="onEditNewFieldTypeChange">
                 <el-option label="文本" value="text" />
@@ -665,12 +888,7 @@ onMounted(() => {
         </el-form-item>
         <el-form-item label="类型" required>
           <el-select v-model="fieldAddForm.field_type" style="width:100%" @change="onFieldAddTypeChange">
-            <el-option label="文本" value="text" />
-            <el-option label="整数" value="integer" />
-            <el-option label="浮点数" value="real" />
-            <el-option label="布尔" value="boolean" />
-            <el-option label="时间" value="time" />
-            <el-option label="二进制" value="blob" />
+            <el-option v-for="(meta, key) in fieldTypeMeta" :key="key" :label="meta.label" :value="key" />
           </el-select>
         </el-form-item>
         <el-form-item label="默认值">
@@ -707,16 +925,28 @@ onMounted(() => {
         <el-table :data="activeCollection.fields" size="small" stripe>
           <el-table-column prop="name" label="字段名" />
           <el-table-column prop="column_name" label="列名" />
-          <el-table-column prop="field_type" label="类型" width="100" />
+          <el-table-column label="类型" width="100">
+            <template #default="{ row }">
+              <el-tag size="small" :style="{
+                background: fieldTypeMeta[row.field_type]?.bg || '#F3F4F6',
+                borderColor: fieldTypeMeta[row.field_type]?.color || '#D1D5DB',
+                color: fieldTypeMeta[row.field_type]?.color || '#374151'
+              }">{{ fieldTypeMeta[row.field_type]?.label || row.field_type }}</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column prop="default_value" label="默认值" width="100">
-            <template #default="{ row }">{{ row.default_value || '（类型默认）' }}</template>
+            <template #default="{ row }">{{ row.default_value || '—' }}</template>
           </el-table-column>
         </el-table>
         <h4 style="margin-top:16px">系统字段</h4>
         <el-table :data="systemFields" size="small" stripe>
           <el-table-column prop="name" label="字段名" />
           <el-table-column prop="column_name" label="列名" />
-          <el-table-column prop="field_type" label="类型" width="100" />
+          <el-table-column label="类型" width="100">
+            <template #default="{ row }">
+              <el-tag size="small" type="info">{{ row.field_type }}</el-tag>
+            </template>
+          </el-table-column>
         </el-table>
       </template>
     </el-dialog>
@@ -728,9 +958,7 @@ onMounted(() => {
           <h4 style="margin-top:0">认证方式</h4>
           <div class="api-auth-info">
             <p>所有 API 均需在请求头中携带 JWT Token：</p>
-            <div class="api-example">
-              <code>Authorization: Bearer &lt;token&gt;</code>
-            </div>
+            <div class="api-example"><code>Authorization: Bearer &lt;token&gt;</code></div>
             <p style="margin-top:8px">获取 Token（默认管理员账号）：</p>
             <div class="api-endpoint" style="border:none;padding:4px 0">
               <span class="api-method api-method-post">POST</span>
@@ -741,7 +969,7 @@ onMounted(() => {
               <code>  -H 'Content-Type: application/json' \</code><br>
               <code>  -d '{"username":"admin","password":"admin123"}'</code>
             </div>
-            <p style="margin-top:8px;font-size:12px;color:#8c8c8c">
+            <p style="margin-top:8px;font-size:12px;color:var(--baas-text-muted)">
               响应中的 <code>data.token</code> 即为 Bearer Token
             </p>
           </div>
@@ -750,7 +978,7 @@ onMounted(() => {
           <div class="api-endpoint">
             <span class="api-method api-method-get">GET</span>
             <code>/api/v1/data/{{ activeCollection.api_slug }}</code>
-            <span class="api-desc">列表查询（支持过滤、排序、分页）</span>
+            <span class="api-desc">列表查询</span>
           </div>
           <div class="api-endpoint">
             <span class="api-method api-method-post">POST</span>
@@ -760,17 +988,17 @@ onMounted(() => {
           <div class="api-endpoint">
             <span class="api-method api-method-get">GET</span>
             <code>/api/v1/data/{{ activeCollection.api_slug }}/:id</code>
-            <span class="api-desc">获取单条记录</span>
+            <span class="api-desc">获取单条</span>
           </div>
           <div class="api-endpoint">
             <span class="api-method api-method-put">PUT</span>
             <code>/api/v1/data/{{ activeCollection.api_slug }}/:id</code>
-            <span class="api-desc">更新记录（部分更新）</span>
+            <span class="api-desc">更新</span>
           </div>
           <div class="api-endpoint">
             <span class="api-method api-method-delete">DELETE</span>
             <code>/api/v1/data/{{ activeCollection.api_slug }}/:id</code>
-            <span class="api-desc">删除记录</span>
+            <span class="api-desc">删除</span>
           </div>
 
           <h4 style="margin-top:20px">查询参数</h4>
@@ -787,9 +1015,11 @@ onMounted(() => {
         </div>
       </template>
     </el-dialog>
+
+    <!-- 数据 CRUD 对话框 -->
     <el-dialog v-model="dataDialogVisible" :title="dataDialogTitle" width="520px" destroy-on-close>
       <el-form v-if="activeCollection" label-width="100px">
-        <el-form-item v-for="f in activeCollection.fields" :key="f.id" :label="f.name">
+        <el-form-item v-for="f in activeCollection.fields" :key="f.id" :label="f.name + (f.required ? ' *' : '')">
           <template v-if="f.field_type === 'time'">
             <el-date-picker
               v-if="dataDialogTitle !== '查看记录'"
@@ -833,12 +1063,15 @@ onMounted(() => {
   min-height: 0;
 }
 
+/* ============================================================
+   左侧面板
+   ============================================================ */
 .cm-left {
   width: 260px;
   flex-shrink: 0;
-  border: 1px solid #E2E8F0;
-  border-radius: var(--glass-radius-lg);
-  background: #FFFFFF;
+  border: 1px solid var(--baas-border);
+  border-radius: var(--baas-radius-lg);
+  background: var(--baas-bg-card);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -848,31 +1081,46 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  border-bottom: 1px solid #F1F5F9;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--baas-border-light);
   font-weight: 600;
-  font-size: 14px;
-  color: #0F172A;
+  font-size: 13px;
+  color: var(--baas-text-primary);
+}
+
+.cm-left-create {
+  padding: 8px;
+  border-bottom: 1px solid var(--baas-border-light);
+}
+
+.cm-left-search {
+  padding: 8px;
+  border-bottom: 1px solid var(--baas-border-light);
 }
 
 .cm-col-item {
-  padding: 10px 16px;
+  padding: 10px 12px;
   cursor: pointer;
-  border-bottom: 1px solid #F8FAFC;
-  transition: background 0.15s;
+  border-bottom: 1px solid var(--baas-border-light);
+  transition: background 0.12s;
   position: relative;
-  color: #475569;
+  color: var(--baas-text-secondary);
 }
 
-.cm-col-item:hover { background: #F8FAFC; }
-.cm-col-item.active { background: #EEF2FF; color: #6366F1; }
+.cm-col-item:hover { background: var(--baas-bg-hover); }
+.cm-col-item.active { background: var(--baas-accent-subtle); color: var(--baas-accent); }
 
-.cm-col-name { font-weight: 500; font-size: 14px; }
-.cm-col-meta { font-size: 12px; color: #94A3B8; margin-top: 2px; }
+.cm-col-name { font-weight: 500; font-size: 13.5px; }
+.cm-col-meta { font-size: 11.5px; color: var(--baas-text-muted); margin-top: 2px; display: flex; gap: 8px; }
+
+.cm-col-ds {
+  color: var(--baas-accent-cyan, #06B6D4);
+  opacity: 0.7;
+}
 
 .cm-col-actions {
   position: absolute;
-  right: 8px;
+  right: 6px;
   top: 50%;
   transform: translateY(-50%);
   display: none;
@@ -881,72 +1129,125 @@ onMounted(() => {
 .cm-col-item:hover .cm-col-actions { display: flex; }
 
 .cm-empty {
-  padding: 40px 16px;
+  padding: 32px 16px;
   text-align: center;
-  color: #94A3B8;
-  font-size: 14px;
+  color: var(--baas-text-muted);
+  font-size: 13px;
 }
 
+/* ============================================================
+   右侧面板
+   ============================================================ */
 .cm-right {
   flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1px solid #E2E8F0;
-  border-radius: var(--glass-radius-lg);
-  background: #FFFFFF;
+  border: 1px solid var(--baas-border);
+  border-radius: var(--baas-radius-lg);
+  background: var(--baas-bg-card);
   padding: 20px;
   overflow: hidden;
 }
 
+/* ---- 表头 ---- */
 .cm-detail-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
-.cm-detail-header h3 { margin: 0; font-size: 18px; color: #0F172A; }
+.cm-detail-header h3 { margin: 0; font-size: 17px; color: var(--baas-text-primary); }
+
+.cm-detail-meta { margin-top: 2px; }
 
 .cm-api-slug {
-  font-size: 12px;
-  color: #64748B;
+  font-size: 11.5px;
+  color: var(--baas-text-muted);
   font-family: var(--baas-code-font);
 }
 
-.cm-field-list { margin-bottom: 12px; }
+.cm-detail-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
 
+/* ---- 字段标签 ---- */
+.cm-field-list {
+  margin-bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+/* ---- 数据操作栏 ---- */
 .cm-data-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
+.cm-search-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cm-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- 分页 ---- */
 .cm-pagination {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   padding-top: 8px;
   flex-shrink: 0;
 }
 
+.cm-total-label {
+  font-size: 12px;
+  color: var(--baas-text-muted);
+}
+
+/* ---- 空状态 ---- */
 .cm-no-selection {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #94A3B8;
-  font-size: 16px;
+  color: var(--baas-text-muted);
+  gap: 8px;
 }
 
-/* API 文档 */
+.cm-no-selection h3 {
+  margin: 0;
+  color: var(--baas-text-primary);
+  font-size: 17px;
+}
+
+.cm-no-selection p {
+  font-size: 13.5px;
+  margin: 0 0 12px;
+}
+
+/* ---- API 文档 ---- */
 .api-doc { font-size: 14px; }
 .api-endpoint {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 0;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid var(--baas-border-light);
 }
 .api-endpoint:last-child { border-bottom: none; }
 .api-method {
@@ -960,18 +1261,18 @@ onMounted(() => {
   color: #fff;
   letter-spacing: 0.02em;
 }
-.api-method-get { background: #10B981; }
-.api-method-post { background: #6366F1; }
-.api-method-put { background: #F59E0B; }
-.api-method-delete { background: #EF4444; }
-.api-endpoint code { flex: 1; font-size: 13px; color: #334155; font-weight: 500; }
-.api-desc { font-size: 12px; color: #64748B; }
+.api-method-get { background: #059669; }
+.api-method-post { background: var(--baas-accent, #6366F1); }
+.api-method-put { background: #D97706; }
+.api-method-delete { background: #DC2626; }
+.api-endpoint code { flex: 1; font-size: 13px; color: var(--baas-text-primary); font-weight: 500; }
+.api-desc { font-size: 12px; color: var(--baas-text-secondary); }
 .api-example {
-  background: #F8FAFC;
-  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 10px 14px;
   border-radius: 8px;
-  margin-top: 8px;
-  border: 1px solid #F1F5F9;
+  margin-top: 6px;
+  border: 1px solid var(--baas-border-light);
 }
-.api-example code { font-size: 13px; word-break: break-all; }
+.api-example code { font-size: 12.5px; word-break: break-all; }
 </style>
