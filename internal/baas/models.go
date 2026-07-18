@@ -32,6 +32,7 @@ type CreateCollectionReq struct {
 	Mode         string           `json:"mode"`         // create(默认) | import
 	SourceTable  string           `json:"source_table"` // import 模式必填
 	Fields       []CreateFieldReq `json:"fields"`
+	AutoAddID    bool             `json:"auto_add_id"` // 导入时若表无 id 列，自动添加
 }
 
 // UpdateCollectionReq 更新数据表的请求体。

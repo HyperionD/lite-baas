@@ -33,6 +33,8 @@ const dsList = ref<any[]>([])
 const importDsId = ref<number | null>(null)
 const importTables = ref<string[]>([])
 const importLoadingTables = ref(false)
+const importAutoAddId = ref(true)
+const importHasID = computed(() => importColumns.value.some((c: any) => c.Name?.toLowerCase() === 'id'))
 const collectionSearch = ref('')
 
 const filteredCollections = computed(() => {
@@ -129,6 +131,7 @@ async function handleCreateCollection() {
         mode: 'import',
         source_table: createForm.value.source_table,
         fields: [],
+        auto_add_id: importAutoAddId.value,
       } as any)
     } else {
       await createCollection(createForm.value as any)
@@ -859,6 +862,24 @@ onMounted(() => {
             <el-form-item label="表名">
               <el-input v-model="createForm.table_name" disabled placeholder="自动填充自源表名" />
               <div style="font-size:11px;color:var(--baas-text-muted);margin-top:4px">表名和 API 路径已自动填充，可在上一步修改</div>
+            </el-form-item>
+            <el-form-item label="字段预览" v-if="importColumns.length > 0">
+              <el-table :data="importColumns" border size="small" max-height="180px" style="width:100%">
+                <el-table-column prop="Name" label="列名" min-width="120" />
+                <el-table-column prop="DataType" label="类型" width="130" />
+                <el-table-column prop="LogicalType" label="逻辑类型" width="100" />
+                <el-table-column label="可空" width="60">
+                  <template #default="{ row }">{{ row.IsNullable ? '是' : '否' }}</template>
+                </el-table-column>
+              </el-table>
+            </el-form-item>
+            <el-form-item v-if="importColumns.length > 0 && !importHasID">
+              <el-alert :closable="false" type="warning" show-icon style="margin-bottom:8px">
+                <template #title>源表缺少 id 主键列，编辑和删除功能不可用</template>
+              </el-alert>
+              <el-checkbox v-model="importAutoAddId">
+                自动添加 id 列作为主键（建议启用）
+              </el-checkbox>
             </el-form-item>
           </el-form>
         </template>

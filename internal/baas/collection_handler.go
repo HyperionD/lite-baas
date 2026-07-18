@@ -3,6 +3,7 @@ package baas
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 
@@ -83,6 +84,38 @@ func (h *CollectionHandler) Create(c *gin.Context) {
 			httpresp.RespondError(c, appErr.BadRequest("反射表结构失败: "+err.Error()))
 			return
 		}
+
+		// 检查是否有 id 列
+		hasID := false
+		for _, col := range cols {
+			if strings.EqualFold(col.Name, "id") {
+				hasID = true
+				break
+			}
+		}
+
+		// 自动添加 id 列
+		if !hasID && req.AutoAddID {
+			log.Printf("[collection] 表 %s 缺少 id 列，正在自动添加...", req.SourceTable)
+			_, err := client.DB.Exec(
+				fmt.Sprintf("ALTER TABLE %s ADD COLUMN id %s",
+					client.Dialect.QuoteIdent(req.SourceTable),
+					client.Dialect.AutoIncrementPK(),
+				),
+			)
+			if err != nil {
+				httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("自动添加 id 列失败: %v", err)))
+				return
+			}
+			// 重新反射列信息
+			cols, err = datasource.Inspector{}.InspectColumns(client, req.SourceTable)
+			if err != nil {
+				httpresp.RespondError(c, appErr.BadRequest("反射表结构失败: "+err.Error()))
+				return
+			}
+			log.Printf("[collection] 表 %s id 列添加成功", req.SourceTable)
+		}
+
 		fields = make([]Field, 0, len(cols))
 		for i, col := range cols {
 			if isReserved(strings.ToLower(col.Name)) {
@@ -99,6 +132,11 @@ func (h *CollectionHandler) Create(c *gin.Context) {
 		if len(fields) == 0 {
 			httpresp.RespondError(c, appErr.BadRequest("该表没有可导入的字段"))
 			return
+		}
+
+		// 无 id 列且未要求自动添加，返回提示
+		if !hasID && !req.AutoAddID {
+			log.Printf("[collection] 表 %s 无 id 列，部分 CRUD 功能不可用", req.SourceTable)
 		}
 	} else {
 		if err := validateTableName(req.TableName); err != nil {
