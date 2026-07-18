@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Refresh, Delete, Edit, Search, Download, Collection } from '@element-plus/icons-vue'
-import ImportCollectionDialog from '../components/ImportCollectionDialog.vue'
+import { Plus, Refresh, Delete, Edit, Search, Download, Collection, DataBoard } from '@element-plus/icons-vue'
 import { useAuthStore } from '../stores/auth'
 import {
   listCollections, createCollection, getCollection, updateCollection, deleteCollection,
   addField, updateField, deleteField,
   listData, createData, updateData as updateDataApi, deleteData as deleteDataApi,
-  listDataSources,
+  listDataSources, listDataSourceTables,
 } from '../api'
 import { formatTime } from '../utils/time'
 
@@ -31,7 +30,9 @@ const collections = ref<any[]>([])
 const collectionsLoading = ref(false)
 const activeCollectionId = ref<number | null>(null)
 const dsList = ref<any[]>([])
-const importVisible = ref(false)
+const importDsId = ref<number | null>(null)
+const importTables = ref<string[]>([])
+const importLoadingTables = ref(false)
 const collectionSearch = ref('')
 
 const filteredCollections = computed(() => {
@@ -794,9 +795,19 @@ onMounted(() => {
       <template v-if="createActiveStep === 'fields'">
         <template v-if="createForm.mode === 'import'">
           <el-form label-width="100px">
+            <el-form-item label="数据源">
+              <el-select v-model="importDsId" placeholder="选择外部数据源" filterable style="width:100%" @change="onImportDsChange">
+                <el-option v-for="s in dsList" :key="s.id" :label="s.name + ' (' + s.driver + ')'" :value="s.id" />
+              </el-select>
+            </el-form-item>
             <el-form-item label="源表">
-              <el-button @click="importVisible = true">选择已有表…</el-button>
-              <span v-if="createForm.source_table" style="margin-left:8px;color:var(--baas-text-secondary)">{{ createForm.source_table }}</span>
+              <el-select v-model="createForm.source_table" placeholder="选择要导入的表" filterable style="width:100%" @change="onImportTableChange" :loading="importLoadingTables" :disabled="!importDsId">
+                <el-option v-for="t in importTables" :key="t" :label="t" :value="t" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="表名">
+              <el-input v-model="createForm.table_name" disabled placeholder="自动填充自源表名" />
+              <div style="font-size:11px;color:var(--baas-text-muted);margin-top:4px">表名和 API 路径已自动填充，可在上一步修改</div>
             </el-form-item>
           </el-form>
         </template>
@@ -824,7 +835,7 @@ onMounted(() => {
         </template>
       </template>
 
-      <ImportCollectionDialog v-model:visible="importVisible" @imported="onImported" />
+
       <template #footer>
         <el-button @click="createDialogVisible = false">取消</el-button>
         <el-button v-if="createActiveStep === 'fields'" @click="createActiveStep = 'basic'">上一步</el-button>
