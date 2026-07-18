@@ -49,9 +49,12 @@ router.beforeEach(async (to, _from, next) => {
         const userRoles = resp.data.roles
         authStore.setAuth(token, resp.data.user, userPerms)
         if (userRoles) authStore.setRoles(userRoles)
-      } catch {
-        localStorage.removeItem('token')
-        sessionStorage.removeItem('token')
+      } catch (e: any) {
+        // 仅 401 才清除 token（token 过期/无效）
+        if (e?.response?.status === 401) {
+          localStorage.removeItem('token')
+          sessionStorage.removeItem('token')
+        }
         next({ path: '/login', query: { redirect: to.fullPath } })
         return
       }

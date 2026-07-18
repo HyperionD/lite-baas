@@ -231,7 +231,17 @@ async function handleSave() {
 
     ElMessage.success(editingRole.value ? '角色更新成功' : '角色创建成功')
     dialogVisible.value = false
-    fetchRoles()
+
+    // 检查当前用户是否仍有 role:read（留在当前页面所需权限）
+    // 若无，则导航到首页而非停留在可能崩溃的页面
+    if (!authStore.hasPermission('role:read')) {
+      const { useRouter } = await import('vue-router')
+      const router = useRouter()
+      ElMessage.info('部分权限已变更，已返回首页')
+      router.push('/home')
+    } else {
+      fetchRoles()
+    }
   } catch (e: any) {
     ElMessage.error(e.response?.data?.error?.message || '操作失败')
   } finally {
