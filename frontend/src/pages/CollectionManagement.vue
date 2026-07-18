@@ -773,6 +773,7 @@ onMounted(() => {
           >
             <el-table-column type="selection" width="40" />
             <el-table-column type="index" width="45" label="#" />
+            <el-table-column label="ID" prop="id" width="80" />
             <el-table-column v-for="f in activeCollection.fields" :key="f.id" :label="f.name" min-width="120">
               <template #default="{ row }">
                 <span v-if="f.field_type === 'time'">{{ formatTimestamp(row[f.column_name]) }}</span>
