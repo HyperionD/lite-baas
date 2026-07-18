@@ -164,9 +164,12 @@ function resetCreateForm() {
   }
 }
 
-function onImported(payload: { datasource_id: number; source_table: string }) {
+function onImported(payload: { datasource_id: number; source_table: string; auto_add_id?: boolean }) {
   createForm.value.datasource_id = payload.datasource_id
   createForm.value.source_table = payload.source_table
+  if (payload.auto_add_id !== undefined) {
+    importAutoAddId.value = payload.auto_add_id
+  }
 }
 
 // 导入模式 - 选择数据源后加载表列表

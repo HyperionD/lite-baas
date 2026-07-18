@@ -12,6 +12,8 @@ const tables = ref<string[]>([])
 const table = ref('')
 const columns = ref<any[]>([])
 const loadingCols = ref(false)
+const autoAddId = ref(true)
+const hasID = computed(() => columns.value.some((c: any) => c.Name?.toLowerCase() === 'id'))
 
 const open = computed({
   get: () => props.visible,
@@ -50,7 +52,7 @@ function confirm() {
     ElMessage.warning('请选择数据源和表')
     return
   }
-  emit('imported', { datasource_id: dsId.value, source_table: table.value, columns: columns.value })
+  emit('imported', { datasource_id: dsId.value, source_table: table.value, columns: columns.value, auto_add_id: autoAddId.value })
   open.value = false
 }
 </script>
@@ -77,6 +79,14 @@ function confirm() {
             <template #default="{ row }">{{ row.IsNullable ? '是' : '否' }}</template>
           </el-table-column>
         </el-table>
+      </el-form-item>
+      <el-form-item v-if="columns.length > 0 && !hasID">
+        <el-alert :closable="false" type="warning" show-icon style="margin-bottom:8px">
+          <template #title>源表缺少 id 主键列，编辑和删除功能不可用</template>
+        </el-alert>
+        <el-checkbox v-model="autoAddId">
+          自动添加 id 列作为主键（建议启用）
+        </el-checkbox>
       </el-form-item>
     </el-form>
     <template #footer>
