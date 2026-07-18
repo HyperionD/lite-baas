@@ -59,5 +59,6 @@ func (MySQLDialect) BooleanLiteral(b bool) string {
 }
 func (MySQLDialect) BooleanScanType() reflect.Type { return reflect.TypeOf(int64(0)) }
 func (MySQLDialect) AutoIncrementPK() string {
-	return "id BIGINT PRIMARY KEY AUTO_INCREMENT"
+	// MySQL 列定义语法：AUTO_INCREMENT 必须在 PRIMARY KEY 之前
+	return "id BIGINT AUTO_INCREMENT PRIMARY KEY"
 }

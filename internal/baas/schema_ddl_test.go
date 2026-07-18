@@ -24,7 +24,7 @@ func TestGenerateCreateTableSQL_SQLite_NoDeletedAt(t *testing.T) {
 func TestGenerateCreateTableSQL_MySQL(t *testing.T) {
 	fields := []Field{{ColumnName: "title", FieldType: "text"}}
 	sql := generateCreateTableSQL("t1", fields, dialect.MySQLDialect{})
-	if !strings.Contains(sql, "id BIGINT PRIMARY KEY AUTO_INCREMENT") {
+	if !strings.Contains(sql, "id BIGINT AUTO_INCREMENT PRIMARY KEY") {
 		t.Errorf("missing mysql pk: %s", sql)
 	}
 	if !strings.Contains(sql, "CURRENT_TIMESTAMP") {
