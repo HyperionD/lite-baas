@@ -97,15 +97,32 @@ func (h *CollectionHandler) Create(c *gin.Context) {
 		// 自动添加 id 列
 		if !hasID && req.AutoAddID {
 			log.Printf("[collection] 表 %s 缺少 id 列，正在自动添加...", req.SourceTable)
-			_, err := client.DB.Exec(
-				fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s",
-					client.Dialect.QuoteIdent(req.SourceTable),
-					client.Dialect.AutoIncrementPK(),
-				),
-			)
-			if err != nil {
-				httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("自动添加 id 列失败: %v", err)))
-				return
+
+			// MySQL 需要两步操作（ADD COLUMN + ADD PRIMARY KEY），其他数据库用单步
+			if client.Dialect.Driver() == "mysql" {
+				_, err := client.DB.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN id BIGINT AUTO_INCREMENT NOT NULL",
+					client.Dialect.QuoteIdent(req.SourceTable)))
+				if err != nil {
+					httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("自动添加 id 列失败: %v", err)))
+					return
+				}
+				_, err = client.DB.Exec(fmt.Sprintf("ALTER TABLE %s ADD PRIMARY KEY (id)",
+					client.Dialect.QuoteIdent(req.SourceTable)))
+				if err != nil {
+					httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("设置主键失败: %v", err)))
+					return
+				}
+			} else {
+				_, err := client.DB.Exec(
+					fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s",
+						client.Dialect.QuoteIdent(req.SourceTable),
+						client.Dialect.AutoIncrementPK(),
+					),
+				)
+				if err != nil {
+					httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("自动添加 id 列失败: %v", err)))
+					return
+				}
 			}
 			// 重新反射列信息
 			cols, err = datasource.Inspector{}.InspectColumns(client, req.SourceTable)
