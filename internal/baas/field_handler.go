@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"lite-baas/internal/datasource"
 	appErr "lite-baas/pkg/errors"
@@ -73,12 +74,39 @@ func (h *FieldHandler) Add(c *gin.Context) {
 		IsIndexed:    req.IsIndexed,
 	}
 
+	// 检查本地字段元数据中是否已存在同名或同列名字段
+	existingFields, err := h.fieldRepo.FindByCollectionID(uint(cid))
+	if err == nil {
+		for _, ef := range existingFields {
+			if strings.EqualFold(ef.Name, field.Name) || strings.EqualFold(ef.ColumnName, field.ColumnName) {
+				httpresp.RespondError(c, appErr.Conflict(
+					fmt.Sprintf("字段 '%s'（列 '%s'）已存在", ef.Name, ef.ColumnName)))
+				return
+			}
+		}
+	}
+
 	// 执行 ALTER TABLE ADD COLUMN
 	client, err := h.clientFor(collection)
 	if err != nil {
 		httpresp.RespondError(c, err)
 		return
 	}
+
+	// 检查目标表中是否已存在该列
+	existingCols, err := datasource.Inspector{}.InspectColumns(client, collection.DbTableName)
+	if err != nil {
+		httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("检查表结构失败: %v", err)))
+		return
+	}
+	for _, col := range existingCols {
+		if strings.EqualFold(col.Name, field.ColumnName) {
+			httpresp.RespondError(c, appErr.Conflict(
+				fmt.Sprintf("列 '%s' 在目标表中已存在", field.ColumnName)))
+			return
+		}
+	}
+
 	addSQL := generateAddColumnSQL(collection.DbTableName, *field, client.Dialect)
 	if _, err := client.DB.Exec(addSQL); err != nil {
 		httpresp.RespondError(c, appErr.Internal(fmt.Sprintf("添加列失败: %v", err)))
