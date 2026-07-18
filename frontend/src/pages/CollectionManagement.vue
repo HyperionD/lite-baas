@@ -92,6 +92,21 @@ const typeDefaults: Record<string, string> = {
   boolean: '0', time: '0', blob: '',
 }
 
+// 切换模式时清理相关状态
+function onModeChange(mode: string) {
+  createForm.value.mode = mode as 'create'|'import'
+  if (mode === 'create') {
+    importDsId.value = null
+    importTables.value = []
+    importColumns.value = []
+    createForm.value.source_table = ''
+    createForm.value.datasource_id = null
+  } else {
+    createForm.value.table_name = ''
+    createForm.value.api_slug = ''
+  }
+}
+
 function onFieldTypeChange(row: any) {
   row.default_value = typeDefaults[row.field_type] ?? ''
 }
@@ -797,26 +812,33 @@ onMounted(() => {
       <!-- 步骤1: 基本信息 -->
       <template v-if="createActiveStep === 'basic'">
         <el-form label-width="100px">
-          <el-form-item label="表名" required>
-            <el-input v-model="createForm.table_name" maxlength="128" placeholder="支持中文，如：用户表" />
-          </el-form-item>
-          <el-form-item label="API路径">
-            <el-input v-model="createForm.api_slug" maxlength="128" placeholder="默认同表名" />
-          </el-form-item>
-          <el-form-item label="描述">
-            <el-input v-model="createForm.description" type="textarea" :rows="2" />
-          </el-form-item>
           <el-form-item label="模式">
-            <el-radio-group v-model="createForm.mode">
+            <el-radio-group :model-value="createForm.mode" @change="onModeChange">
               <el-radio value="create">新建表</el-radio>
               <el-radio value="import">导入已有表</el-radio>
             </el-radio-group>
           </el-form-item>
-          <el-form-item label="数据源">
-            <el-select v-model="createForm.datasource_id" clearable placeholder="本地 SQLite" style="width:100%">
-              <el-option v-for="s in dsList" :key="s.id" :label="s.name" :value="s.id" />
-            </el-select>
-          </el-form-item>
+          <template v-if="createForm.mode === 'create'">
+            <el-form-item label="表名" required>
+              <el-input v-model="createForm.table_name" maxlength="128" placeholder="支持中文，如：用户表" />
+            </el-form-item>
+            <el-form-item label="API路径">
+              <el-input v-model="createForm.api_slug" maxlength="128" placeholder="默认同表名" />
+            </el-form-item>
+            <el-form-item label="描述">
+              <el-input v-model="createForm.description" type="textarea" :rows="2" />
+            </el-form-item>
+          </template>
+          <template v-else>
+            <el-form-item label="数据源">
+              <el-select v-model="createForm.datasource_id" clearable placeholder="选择数据源" style="width:100%" @change="onImportDsChange">
+                <el-option v-for="s in dsList" :key="s.id" :label="s.name + ' (' + s.driver + ')'" :value="s.id" />
+              </el-select>
+            </el-form-item>
+            <el-alert type="info" :closable="false" show-icon>
+              <template #title>选择数据源后，下一步选择要导入的表，表名将自动填充</template>
+            </el-alert>
+          </template>
         </el-form>
       </template>
 
