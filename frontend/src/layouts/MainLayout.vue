@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  DataBoard, FolderOpened, Fold, Expand, Setting, User, SwitchButton, ArrowDown, Document, ArrowRight, Menu, HomeFilled, Grid, Collection, Close, Share, Bell, Connection, Monitor,
+  DataBoard, FolderOpened, Fold, Expand, Setting, User, SwitchButton, ArrowDown, Document, ArrowRight, Menu, HomeFilled, Grid, Collection, Close, Share, Bell, Connection, Monitor, Tools, TrendCharts, Key,
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
@@ -74,6 +74,7 @@ function navigate(path: string) {
 
 const iconMap: Record<string, any> = {
   FolderOpened, Document, Setting, User, DataBoard, Grid, Menu, HomeFilled, Collection, Monitor,
+  Bell, Connection, Tools, TrendCharts, Key,
 }
 
 function resolveIcon(iconName: string | undefined): any {
