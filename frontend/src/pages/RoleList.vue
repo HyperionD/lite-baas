@@ -179,11 +179,13 @@ function togglePermission(code: string) {
 }
 
 function toggleObjectPerm(identifier: string, action: 'read' | 'write') {
-  const item = collectionObjectPerms.value.find(c => c.object_identifier === identifier)
-  if (item) {
-    if (action === 'read') item.read = !item.read
-    if (action === 'write') item.write = !item.write
+  let item = collectionObjectPerms.value.find(c => c.object_identifier === identifier)
+  if (!item) {
+    item = { object_identifier: identifier, read: false, write: false }
+    collectionObjectPerms.value.push(item)
   }
+  if (action === 'read') item.read = !item.read
+  if (action === 'write') item.write = !item.write
 }
 
 async function handleSave() {
@@ -338,7 +340,6 @@ onMounted(() => {
                       :disabled="editingRole?.is_system"
                     >
                       {{ m.name }}
-                      <span style="color:#94A3B8;font-size:11px;margin-left:4px">({{ m.permission_code }})</span>
                     </el-checkbox>
                     <span v-else class="perm-public">{{ m.name }}（公开）</span>
                   </div>

@@ -122,17 +122,28 @@ func RequireDataPermission(repo *PermissionRepo, action string) gin.HandlerFunc 
 			return
 		}
 
+		// 对象级检查：精确匹配 action
 		ok, err := repo.CheckObjectPermission(uid, "collection", slug, action)
-		if err != nil || !ok {
-			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
-				"error": map[string]any{
-					"code":    "FORBIDDEN",
-					"message": "无权限操作此数据表",
-				},
-			})
+		if err == nil && ok {
+			c.Next()
 			return
 		}
 
-		c.Next()
+		// 读操作：有对象级写入权限也允许读取（写入隐含读取）
+		if action == "read" {
+			ok, err := repo.CheckObjectPermission(uid, "collection", slug, "write")
+			if err == nil && ok {
+				c.Next()
+				return
+			}
+		}
+
+		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+			"error": map[string]any{
+				"code":    "FORBIDDEN",
+				"message": "无权限操作此数据表",
+			},
+		})
+		return
 	}
 }
