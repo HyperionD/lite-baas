@@ -2,7 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Lock } from '@element-plus/icons-vue'
-import { listRoles, createRole, updateRole, deleteRole, listPermissions, getRolePermissions, setRolePermissions, getRoleObjectPermissions, setRoleObjectPermissions, listCollections, listMenus, getUserPermissions } from '../api'
+import { listRoles, createRole, updateRole, deleteRole, listPermissions, getRolePermissions, setRolePermissions, getRoleObjectPermissions, setRoleObjectPermissions, listCollections, listMenus } from '../api'
 import { useAuthStore } from '../stores/auth'
 
 const loading = ref(false)
@@ -222,18 +222,10 @@ async function handleSave() {
       await setRoleObjectPermissions(roleId, 'collection', objPerms)
     }
 
-    // 刷新当前用户的权限缓存
-    const authStore = useAuthStore()
-    try {
-      const permResp = await getUserPermissions()
-      authStore.setPermissions(permResp.data?.permissions || [])
-    } catch { /* 非当前用户修改权限时忽略 */ }
-
     ElMessage.success(editingRole.value ? '角色更新成功' : '角色创建成功')
     dialogVisible.value = false
-
-    // 不在此处调用 fetchRoles() — 保存后的后台请求如果返回 401
-    // 会触发 axios 全局拦截器清除 token 并跳转到登录页。
+    // 保存后不执行任何额外请求。getUserPermissions() 虽已捕获异常，
+    // 但 axios 全局 401 拦截器在异常捕获前已清除 token 并跳转登录页。
     // 角色列表在下次页面组件挂载时（onMounted）会自动刷新。
   } catch (e: any) {
     ElMessage.error(e.response?.data?.error?.message || '操作失败')
