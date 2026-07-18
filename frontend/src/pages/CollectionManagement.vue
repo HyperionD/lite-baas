@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh, Delete, Edit, Search, Download, Collection, DataBoard } from '@element-plus/icons-vue'
 import { useAuthStore } from '../stores/auth'
@@ -33,6 +33,8 @@ const dsList = ref<any[]>([])
 const importDsId = ref<number | null>(null)
 const importTables = ref<string[]>([])
 const importLoadingTables = ref(false)
+const importColumns = ref<any[]>([])
+const importLoadingCols = ref(false)
 const importAutoAddId = ref(true)
 const importHasID = computed(() => importColumns.value.some((c: any) => c.Name?.toLowerCase() === 'id'))
 const collectionSearch = ref('')
@@ -181,20 +183,29 @@ async function onImportDsChange(dsId: number | null) {
 }
 
 // 导入模式 - 选择表后自动填充表名、API 路径并预览字段
-async function onImportTableChange(tableName: string) {
-  createForm.value.source_table = tableName
-  createForm.value.table_name = tableName
-  if (!createForm.value.api_slug || createForm.value.api_slug === tableName) {
-    createForm.value.api_slug = tableName
-  }
-  if (!importDsId.value) return
+async function loadImportColumns(tableName: string) {
+  if (!importDsId.value || !tableName) { importColumns.value = []; return }
   importLoadingCols.value = true
   try {
     const res = await inspectTableColumns(importDsId.value, tableName)
     importColumns.value = res.data || []
-  } catch { importColumns.value = [] }
-  finally { importLoadingCols.value = false }
+  } catch {
+    importColumns.value = []
+    console.error('[import] 加载列信息失败')
+  } finally {
+    importLoadingCols.value = false
+  }
 }
+
+// 监听源表选择，自动加载列预览
+watch(() => createForm.value.source_table, (tableName) => {
+  if (!tableName) { importColumns.value = []; return }
+  createForm.value.table_name = tableName
+  if (!createForm.value.api_slug || createForm.value.api_slug === tableName) {
+    createForm.value.api_slug = tableName
+  }
+  loadImportColumns(tableName)
+})
 
 // ============================================================
 // 编辑集合
@@ -855,7 +866,7 @@ onMounted(() => {
               </el-select>
             </el-form-item>
             <el-form-item label="源表">
-              <el-select v-model="createForm.source_table" placeholder="选择要导入的表" filterable style="width:100%" @change="onImportTableChange" :loading="importLoadingTables" :disabled="!importDsId">
+              <el-select v-model="createForm.source_table" placeholder="选择要导入的表" filterable style="width:100%" :loading="importLoadingTables" :disabled="!importDsId">
                 <el-option v-for="t in importTables" :key="t" :label="t" :value="t" />
               </el-select>
             </el-form-item>
@@ -867,7 +878,7 @@ onMounted(() => {
               <el-table :data="importColumns" border size="small" max-height="180px" style="width:100%">
                 <el-table-column prop="Name" label="列名" min-width="120" />
                 <el-table-column prop="DataType" label="类型" width="130" />
-                <el-table-column prop="LogicalType" label="逻辑类型" width="100" />
+                <el-table-column prop="logical_type" label="逻辑类型" width="100" />
                 <el-table-column label="可空" width="60">
                   <template #default="{ row }">{{ row.IsNullable ? '是' : '否' }}</template>
                 </el-table-column>
