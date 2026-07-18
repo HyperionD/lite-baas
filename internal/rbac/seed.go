@@ -197,17 +197,17 @@ var systemMenus = []struct {
 }{
 	{"开发", "", "", 0, 10, true, ""},
 	{"数据表管理", "/collections", "Collection", 10, 11, false, "collection:read"},
-	{"应用开发", "/pages", "Document", 10, 12, false, "page:read"},
-	{"流程管理", "/workflows", "Share", 10, 13, false, "workflow:read"},
-	{"流程实例", "/workflow-instances", "Grid", 10, 14, false, "instance:read"},
+	{"应用开发", "/pages", "Tools", 10, 12, false, "page:read"},
+	{"流程管理", "/workflows", "TrendCharts", 10, 13, false, "workflow:read"},
+	{"流程实例", "/workflow-instances", "Monitor", 10, 14, false, "instance:read"},
 	{"我的待办", "/workflow-tasks", "Bell", 10, 15, false, "task:read"},
 	{"菜单管理", "/menus", "Menu", 10, 16, false, "menu:read"},
 	{"数据源管理", "/datasources", "Connection", 10, 17, false, "datasource:read"},
 	{"系统管理", "", "", 0, 20, true, ""},
 	{"用户管理", "/users", "User", 20, 21, false, "user:read"},
-	{"角色管理", "/roles", "Setting", 20, 22, false, "role:read"},
-	{"组织管理", "/orgs", "DataBoard", 20, 23, false, "org:read"},
-	{"公告管理", "/announcements", "DataBoard", 20, 24, false, "announcement:read"},
+	{"角色管理", "/roles", "Key", 20, 22, false, "role:read"},
+	{"组织管理", "/orgs", "FolderOpened", 20, 23, false, "org:read"},
+	{"公告管理", "/announcements", "Document", 20, 24, false, "announcement:read"},
 }
 
 func seedSystemMenusIfEmpty(db *sql.DB) {
