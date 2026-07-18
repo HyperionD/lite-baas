@@ -1,9 +1,18 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+// ── Element Plus UI 控件图标（保留） ──
 import {
-  DataBoard, FolderOpened, Fold, Expand, Setting, User, SwitchButton, ArrowDown, Document, ArrowRight, Menu, HomeFilled, Grid, Collection, Close, Share, Bell, Connection, Monitor, Tools, TrendCharts, Key,
+  Fold, Expand, SwitchButton, ArrowDown, ArrowRight, Close, Plus, HomeFilled, User, Lock, Search,
 } from '@element-plus/icons-vue'
+
+// ── Tabler Icons（菜单图标） ──
+import {
+  IconHome, IconDatabase, IconCode, IconRoute, IconListDetails, IconBell, IconMenuDeep,
+  IconPlugConnected, IconUsers, IconShieldLock, IconBuildingCommunity, IconNews,
+  IconSettings, IconTool, IconEdit, IconSearch, IconKey, IconLink, IconClock,
+  IconStar, IconFile, IconFolder, IconGridDots, IconChartBar, IconChartPie, IconDeviceDesktop,
+} from '@tabler/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
 import { useTabStore } from '../stores/tabs'
@@ -19,7 +28,7 @@ const sidebarWidth = computed(() => collapsed.value ? '64px' : '240px')
 
 // 首页（置顶，永远第一位）
 const topMenuItems = [
-  { path: '/home', icon: HomeFilled, title: '首页' },
+  { path: '/home', icon: IconHome, title: '首页' },
 ]
 
 // 所有菜单（从 API 加载，已按权限过滤）
@@ -73,13 +82,16 @@ function navigate(path: string) {
 }
 
 const iconMap: Record<string, any> = {
-  FolderOpened, Document, Setting, User, DataBoard, Grid, Menu, HomeFilled, Collection, Monitor,
-  Bell, Connection, Tools, TrendCharts, Key,
+  // Tabler Icons
+  IconHome, IconDatabase, IconCode, IconRoute, IconListDetails, IconBell, IconMenuDeep,
+  IconPlugConnected, IconUsers, IconShieldLock, IconBuildingCommunity, IconNews,
+  IconSettings, IconTool, IconEdit, IconSearch, IconKey, IconLink, IconClock,
+  IconStar, IconFile, IconFolder, IconGridDots, IconChartBar, IconChartPie, IconDeviceDesktop,
 }
 
 function resolveIcon(iconName: string | undefined): any {
-  if (!iconName) return Document
-  return iconMap[iconName] || Document
+  if (!iconName) return IconFile
+  return iconMap[iconName] || IconFile
 }
 
 onMounted(() => {
@@ -478,7 +490,7 @@ function handleLogout() {
 
 .nav-item-child.active .nav-icon {
   opacity: 1;
-  color: #6366F1;
+  color: var(--el-color-primary, #6366F1);
 }
 
 /* ===== Sidebar Footer ===== */

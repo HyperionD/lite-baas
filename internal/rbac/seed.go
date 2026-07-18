@@ -53,6 +53,7 @@ func Seed(db *sql.DB) {
 		seedAdminRoleIfMissing(db)
 		seedAdminUserRoleIfMissing(db)
 		seedSystemMenusIfEmpty(db)
+		updateMenuIcons(db)
 		return
 	}
 
@@ -92,6 +93,9 @@ func Seed(db *sql.DB) {
 
 	// 预置系统菜单（仅当 menus 表为空时）
 	seedSystemMenusIfEmpty(db)
+
+	// 无论是否为新建库，都尝试迁移现有菜单图标为 Tabler Icons
+	updateMenuIcons(db)
 
 	log.Println("[database] 种子数据初始化完成")
 }
@@ -196,18 +200,18 @@ var systemMenus = []struct {
 	PermissionCode string
 }{
 	{"开发", "", "", 0, 10, true, ""},
-	{"数据表管理", "/collections", "Collection", 10, 11, false, "collection:read"},
-	{"应用开发", "/pages", "Tools", 10, 12, false, "page:read"},
-	{"流程管理", "/workflows", "TrendCharts", 10, 13, false, "workflow:read"},
-	{"流程实例", "/workflow-instances", "Monitor", 10, 14, false, "instance:read"},
-	{"我的待办", "/workflow-tasks", "Bell", 10, 15, false, "task:read"},
-	{"菜单管理", "/menus", "Menu", 10, 16, false, "menu:read"},
-	{"数据源管理", "/datasources", "Connection", 10, 17, false, "datasource:read"},
+	{"数据表管理", "/collections", "IconDatabase", 10, 11, false, "collection:read"},
+	{"应用开发", "/pages", "IconCode", 10, 12, false, "page:read"},
+	{"流程管理", "/workflows", "IconRoute", 10, 13, false, "workflow:read"},
+	{"流程实例", "/workflow-instances", "IconListDetails", 10, 14, false, "instance:read"},
+	{"我的待办", "/workflow-tasks", "IconBell", 10, 15, false, "task:read"},
+	{"菜单管理", "/menus", "IconMenuDeep", 10, 16, false, "menu:read"},
+	{"数据源管理", "/datasources", "IconPlugConnected", 10, 17, false, "datasource:read"},
 	{"系统管理", "", "", 0, 20, true, ""},
-	{"用户管理", "/users", "User", 20, 21, false, "user:read"},
-	{"角色管理", "/roles", "Key", 20, 22, false, "role:read"},
-	{"组织管理", "/orgs", "FolderOpened", 20, 23, false, "org:read"},
-	{"公告管理", "/announcements", "Document", 20, 24, false, "announcement:read"},
+	{"用户管理", "/users", "IconUsers", 20, 21, false, "user:read"},
+	{"角色管理", "/roles", "IconShieldLock", 20, 22, false, "role:read"},
+	{"组织管理", "/orgs", "IconBuildingCommunity", 20, 23, false, "org:read"},
+	{"公告管理", "/announcements", "IconNews", 20, 24, false, "announcement:read"},
 }
 
 func seedSystemMenusIfEmpty(db *sql.DB) {
@@ -254,4 +258,39 @@ func seedSystemMenusIfEmpty(db *sql.DB) {
 		}
 	}
 	log.Println("[database] 系统菜单种子已初始化")
+}
+
+// updateMenuIcons 将现有菜单图标从 Element Plus 名称迁移到 Tabler Icons。
+// 仅当数据库中仍有旧图标名时执行。
+func updateMenuIcons(db *sql.DB) {
+	updates := map[string]string{
+		"Collection":   "IconDatabase",
+		"Document":     "IconFile",
+		"Share":        "IconRoute",
+		"Grid":         "IconGridDots",
+		"Bell":         "IconBell",
+		"Menu":         "IconMenuDeep",
+		"Connection":   "IconPlugConnected",
+		"User":         "IconUsers",
+		"Setting":      "IconSettings",
+		"DataBoard":    "IconGauge",
+		"FolderOpened": "IconFolder",
+		"HomeFilled":   "IconHome",
+		"Tools":        "IconTool",
+		"TrendCharts":  "IconChartLine",
+		"Monitor":      "IconDeviceDesktop",
+		"Key":          "IconKey",
+		"Lock":         "IconLock",
+		"EditPen":      "IconEdit",
+		"Star":         "IconStar",
+		"Link":         "IconLink",
+		"Clock":        "IconClock",
+	}
+
+	for oldIcon, newIcon := range updates {
+		_, err := db.Exec("UPDATE menus SET icon = ? WHERE icon = ?", newIcon, oldIcon)
+		if err != nil {
+			log.Printf("[database] 菜单图标迁移失败 (%s -> %s): %v", oldIcon, newIcon, err)
+		}
+	}
 }

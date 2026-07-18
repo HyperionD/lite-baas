@@ -1,7 +1,20 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, HomeFilled, FolderOpened, Document, Menu, Files, List, Collection, DataBoard, Grid, PieChart, TrendCharts, Monitor, Setting, Tools, EditPen, Search, Connection, Key, User, Bell, Lock, Star, Link, Clock } from '@element-plus/icons-vue'
+import { Plus } from '@element-plus/icons-vue'
+
+// ── Tabler Icons（菜单图标选择器） ──
+import {
+  IconHome, IconDatabase, IconCode, IconRoute, IconListDetails, IconBell, IconMenuDeep,
+  IconPlugConnected, IconUsers, IconShieldLock, IconBuildingCommunity, IconNews,
+  IconSettings, IconTool, IconEdit, IconSearch, IconKey, IconLink, IconClock,
+  IconStar, IconFile, IconFolder, IconGridDots, IconGauge, IconChartBar, IconChartPie,
+  IconDeviceDesktop, IconScreenShare, IconUser, IconLock, IconMail, IconCalendar, IconFlag, IconTag,
+  IconCategory, IconPalette, IconPhoto, IconCamera, IconVideo, IconMusic,
+  IconChartLine, IconChartArea, IconChartDonut, IconChartRadar, IconPackage,
+  IconServer, IconNetwork, IconApi, IconCloud, IconRobot, IconEngine, IconCrane,
+  IconBuildingFactory, IconWindmill,
+} from '@tabler/icons-vue'
 import { listMenus, createMenu, updateMenu, deleteMenu, listPages } from '../api'
 import { useAuthStore } from '../stores/auth'
 
@@ -166,36 +179,71 @@ interface IconOption {
   label: string
 }
 
-// 精选 24 个常用菜单图标
+// ── Tabler Icons 精选菜单图标（按领域分组） ──
 const iconOptions: IconOption[] = [
-  // 导航/内容
-  { component: HomeFilled, name: 'HomeFilled', label: '首页' },
-  { component: FolderOpened, name: 'FolderOpened', label: '文件夹' },
-  { component: Document, name: 'Document', label: '文档' },
-  { component: Menu, name: 'Menu', label: '菜单' },
-  { component: Files, name: 'Files', label: '文件' },
-  { component: List, name: 'List', label: '列表' },
-  // 数据/表格
-  { component: Collection, name: 'Collection', label: '数据表' },
-  { component: DataBoard, name: 'DataBoard', label: '数据面板' },
-  { component: Grid, name: 'Grid', label: '网格' },
-  { component: PieChart, name: 'PieChart', label: '饼图' },
-  { component: TrendCharts, name: 'TrendCharts', label: '趋势' },
-  { component: Monitor, name: 'Monitor', label: '监控' },
+  // 首页/导航
+  { component: IconHome, name: 'IconHome', label: '首页' },
+  { component: IconMenuDeep, name: 'IconMenuDeep', label: '菜单' },
+  { component: IconGridDots, name: 'IconGridDots', label: '网格' },
+  { component: IconCategory, name: 'IconCategory', label: '分类' },
+  { component: IconFolder, name: 'IconFolder', label: '文件夹' },
+  { component: IconFile, name: 'IconFile', label: '文件' },
+  { component: IconTag, name: 'IconTag', label: '标签' },
+  { component: IconFlag, name: 'IconFlag', label: '旗帜' },
+  // 数据/业务
+  { component: IconDatabase, name: 'IconDatabase', label: '数据表' },
+  { component: IconGauge, name: 'IconGauge', label: '仪表盘' },
+  { component: IconChartBar, name: 'IconChartBar', label: '柱状图' },
+  { component: IconChartPie, name: 'IconChartPie', label: '饼图' },
+  { component: IconChartLine, name: 'IconChartLine', label: '折线图' },
+  { component: IconChartArea, name: 'IconChartArea', label: '面积图' },
+  { component: IconChartDonut, name: 'IconChartDonut', label: '环形图' },
+  { component: IconChartRadar, name: 'IconChartRadar', label: '雷达图' },
+  // 开发/流程
+  { component: IconCode, name: 'IconCode', label: '代码' },
+  { component: IconRoute, name: 'IconRoute', label: '流程' },
+  { component: IconApi, name: 'IconApi', label: 'API' },
+  { component: IconListDetails, name: 'IconListDetails', label: '列表详情' },
+  { component: IconPackage, name: 'IconPackage', label: '包' },
+  { component: IconServer, name: 'IconServer', label: '服务器' },
+  { component: IconCloud, name: 'IconCloud', label: '云' },
+  { component: IconNetwork, name: 'IconNetwork', label: '网络' },
   // 系统/工具
-  { component: Setting, name: 'Setting', label: '设置' },
-  { component: Tools, name: 'Tools', label: '工具' },
-  { component: EditPen, name: 'EditPen', label: '编辑' },
-  { component: Search, name: 'Search', label: '搜索' },
-  { component: Connection, name: 'Connection', label: '连接' },
-  { component: Key, name: 'Key', label: '密钥' },
-  // 用户/状态
-  { component: User, name: 'User', label: '用户' },
-  { component: Bell, name: 'Bell', label: '通知' },
-  { component: Lock, name: 'Lock', label: '锁定' },
-  { component: Star, name: 'Star', label: '星标' },
-  { component: Link, name: 'Link', label: '链接' },
-  { component: Clock, name: 'Clock', label: '时钟' },
+  { component: IconSettings, name: 'IconSettings', label: '设置' },
+  { component: IconTool, name: 'IconTool', label: '工具' },
+  { component: IconEdit, name: 'IconEdit', label: '编辑' },
+  { component: IconSearch, name: 'IconSearch', label: '搜索' },
+  { component: IconKey, name: 'IconKey', label: '密钥' },
+  { component: IconLink, name: 'IconLink', label: '链接' },
+  { component: IconShieldLock, name: 'IconShieldLock', label: '安全锁' },
+  { component: IconClock, name: 'IconClock', label: '时钟' },
+  { component: IconCalendar, name: 'IconCalendar', label: '日历' },
+  // 用户/通知
+  { component: IconUsers, name: 'IconUsers', label: '用户' },
+  { component: IconUser, name: 'IconUser', label: '单个用户' },
+  { component: IconBell, name: 'IconBell', label: '通知' },
+  { component: IconLock, name: 'IconLock', label: '锁定' },
+  { component: IconMail, name: 'IconMail', label: '邮件' },
+  { component: IconStar, name: 'IconStar', label: '星标' },
+  // 组织/业务
+  { component: IconBuildingCommunity, name: 'IconBuildingCommunity', label: '组织/团队' },
+  { component: IconBuildingFactory, name: 'IconBuildingFactory', label: '工厂' },
+  { component: IconNews, name: 'IconNews', label: '公告' },
+  // 工业/机械（扩展行业场景）
+  { component: IconRobot, name: 'IconRobot', label: '机器人' },
+  { component: IconEngine, name: 'IconEngine', label: '引擎' },
+  { component: IconCrane, name: 'IconCrane', label: '起重机' },
+  { component: IconConveyor, name: 'IconConveyor', label: '传送带' },
+  { component: IconWindmill, name: 'IconWindmill', label: '风车' },
+  // 多媒体
+  { component: IconPhoto, name: 'IconPhoto', label: '图片' },
+  { component: IconCamera, name: 'IconCamera', label: '相机' },
+  { component: IconVideo, name: 'IconVideo', label: '视频' },
+  { component: IconMusic, name: 'IconMusic', label: '音乐' },
+  { component: IconPalette, name: 'IconPalette', label: '调色板' },
+  { component: IconDeviceDesktop, name: 'IconDeviceDesktop', label: '桌面' },
+  // 连接/集成
+  { component: IconPlugConnected, name: 'IconPlugConnected', label: '连接' },
 ]
 
 onMounted(() => {
