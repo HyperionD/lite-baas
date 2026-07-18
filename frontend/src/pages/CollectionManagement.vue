@@ -187,17 +187,14 @@ async function onImportDsChange(dsId: number | null) {
 
 // 导入模式 - 选择表后自动填充表名、API 路径并预览字段
 async function loadImportColumns(tableName: string) {
-  if (!importDsId.value || !tableName) { importColumns.value = []; console.log('[debug] 无 importDsId 或 tableName'); return }
+  if (!importDsId.value || !tableName) { importColumns.value = []; return }
   importLoadingCols.value = true
   try {
     const res = await inspectTableColumns(importDsId.value, tableName)
-    console.log('[debug] inspectTableColumns res:', res)
     importColumns.value = res.data || []
-    console.log('[debug] importColumns.value:', importColumns.value)
-    console.log('[debug] importHasID:', importHasID.value)
-  } catch {
+  } catch (e: any) {
     importColumns.value = []
-    console.error('[import] 加载列信息失败')
+    console.error('[import] 加载列信息失败', e.message || e)
   } finally {
     importLoadingCols.value = false
   }
