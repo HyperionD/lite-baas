@@ -125,6 +125,17 @@ func (d *DynamicCRUD) Create(tableName string, data map[string]any) (map[string]
 		log.Printf("[DynamicCRUD] Create LastInsertId error: %v", err)
 	}
 	log.Printf("[DynamicCRUD] Create in %s, lastID=%d, fields=%v", tableName, lastID, validated)
+
+	// 无自增 ID（如导入的外部表无 id 列）：直接返回已插入的数据
+	if lastID == 0 {
+		log.Printf("[DynamicCRUD] 表 %s 无自增 id，跳过回读", tableName)
+		result := make(map[string]any)
+		for k, v := range validated {
+			result[k] = v
+		}
+		return result, nil
+	}
+
 	return d.Get(tableName, lastID)
 }
 
