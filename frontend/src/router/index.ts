@@ -8,7 +8,7 @@ const router = createRouter({
     { path: '/', redirect: '/home' },
     { path: '/home', name: 'home', component: () => import('../pages/HomePage.vue'), meta: { requiresAuth: true } },
     { path: '/login', name: 'login', component: () => import('../pages/LoginPage.vue'), meta: { guest: true } },
-    { path: '/collections', name: 'collections', component: () => import('../pages/CollectionManagement.vue'), meta: { requiresAuth: true, permission: 'collection:read' } },
+    { path: '/collections', name: 'collections', component: () => import('../pages/CollectionManagement.vue'), meta: { requiresAuth: true } },
     { path: '/users', name: 'users', component: () => import('../pages/UserList.vue'), meta: { requiresAuth: true, permission: 'user:read' } },
     { path: '/roles', name: 'roles', component: () => import('../pages/RoleList.vue'), meta: { requiresAuth: true, permission: 'role:read' } },
     { path: '/orgs', name: 'orgs', component: () => import('../pages/OrgList.vue'), meta: { requiresAuth: true, permission: 'org:read' } },

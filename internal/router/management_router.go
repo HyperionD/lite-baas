@@ -30,7 +30,7 @@ func registerManagementRoutes(v1 *gin.RouterGroup, h *Handlers, userRepo *rbac.U
 	// 集合管理
 	collections := v1.Group("/collections")
 	{
-		collections.GET("", rbac.RequirePermission("collection:read"), h.Collection.List)
+		collections.GET("", h.Collection.List)
 		collections.POST("", rbac.RequirePermission("collection:write"), h.Collection.Create)
 		collections.GET("/:cid", rbac.RequirePermission("collection:read"), h.Collection.Get)
 		collections.PUT("/:cid", rbac.RequirePermission("collection:write"), h.Collection.Update)

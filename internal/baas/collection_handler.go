@@ -186,7 +186,63 @@ func (h *CollectionHandler) List(c *gin.Context) {
 		httpresp.RespondError(c, appErr.Internal("获取数据表列表失败"))
 		return
 	}
-	httpresp.Success(c, collections)
+
+	// 检查用户是否有模块级 collection:read 权限
+	perms, _ := c.Get("permissions")
+	hasModuleRead := false
+	if permList, ok := perms.([]string); ok {
+		for _, p := range permList {
+			if p == "collection:read" {
+				hasModuleRead = true
+				break
+			}
+		}
+	}
+
+	// 有模块级权限则返回全部（现有行为）
+	if hasModuleRead {
+		httpresp.Success(c, collections)
+		return
+	}
+
+	// 无模块级权限：直接查询 object_permissions 表获取用户可访问的集合
+	userID, _ := c.Get(CtxUserID)
+	uid, ok := userID.(uint)
+	if !ok {
+		httpresp.Success(c, []Collection{})
+		return
+	}
+
+	sqlStr := "SELECT DISTINCT op.object_identifier FROM object_permissions op JOIN user_roles ur ON ur.role_id = op.role_id WHERE ur.user_id = ? AND op.object_type = ?"
+	rows, err := h.db.Query(sqlStr, uid, "collection")
+	if err != nil {
+		httpresp.Success(c, []Collection{})
+		return
+	}
+	defer rows.Close()
+
+	allowed := make(map[string]bool)
+	for rows.Next() {
+		var identifier string
+		if err := rows.Scan(&identifier); err != nil {
+			continue
+		}
+		allowed[identifier] = true
+	}
+
+	if len(allowed) == 0 {
+		httpresp.Success(c, []Collection{})
+		return
+	}
+
+	// 过滤出允许的集合
+	filtered := make([]Collection, 0, len(collections))
+	for _, col := range collections {
+		if allowed[col.APISlug] {
+			filtered = append(filtered, col)
+		}
+	}
+	httpresp.Success(c, filtered)
 }
 
 // Get 获取单个数据表 GET /api/v1/collections/:cid
