@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { listUsers, createUser, updateUser, deleteUser, listRoles, getUserRoles, setUserRoles } from '../api'
+import { useAuthStore } from '../stores/auth'
 
 const loading = ref(false)
 const users = ref<any[]>([])
@@ -43,6 +44,10 @@ async function fetchUsers() {
 }
 
 function openCreate() {
+  if (!useAuthStore().hasPermission('user:write')) {
+    ElMessage.warning('无权限：暂无用户创建权限')
+    return
+  }
   dialogTitle.value = '创建用户'
   editingUser.value = null
   form.value = { username: '', password: '', email: '', display_name: '', organization_id: null }
@@ -52,6 +57,10 @@ function openCreate() {
 }
 
 function openEdit(user: any) {
+  if (!useAuthStore().hasPermission('user:write')) {
+    ElMessage.warning('无权限：暂无用户编辑权限')
+    return
+  }
   dialogTitle.value = '编辑用户'
   editingUser.value = user
   form.value = {
@@ -95,6 +104,10 @@ async function handleSave() {
 }
 
 async function handleDelete(user: any) {
+  if (!useAuthStore().hasPermission('user:write')) {
+    ElMessage.warning('无权限：暂无用户删除权限')
+    return
+  }
   try {
     await ElMessageBox.confirm(`确定要删除用户 "${user.display_name || user.username}" 吗？`, '删除确认', {
       type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',

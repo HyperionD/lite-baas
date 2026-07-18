@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { listOrganizations, createOrganization, updateOrganization, deleteOrganization } from '../api'
+import { useAuthStore } from '../stores/auth'
 
 const loading = ref(false)
 const orgs = ref<any[]>([])
@@ -26,6 +27,10 @@ async function fetchOrgs() {
 }
 
 function openCreate() {
+  if (!useAuthStore().hasPermission('org:write')) {
+    ElMessage.warning('无权限：暂无组织创建权限')
+    return
+  }
   dialogTitle.value = '创建组织'
   editingOrg.value = null
   form.value = { name: '', slug: '', description: '' }
@@ -33,6 +38,10 @@ function openCreate() {
 }
 
 function openEdit(org: any) {
+  if (!useAuthStore().hasPermission('org:write')) {
+    ElMessage.warning('无权限：暂无组织编辑权限')
+    return
+  }
   dialogTitle.value = '编辑组织'
   editingOrg.value = org
   form.value = {
@@ -60,6 +69,10 @@ async function handleSave() {
 }
 
 async function handleDelete(org: any) {
+  if (!useAuthStore().hasPermission('org:write')) {
+    ElMessage.warning('无权限：暂无组织删除权限')
+    return
+  }
   try {
     await ElMessageBox.confirm(`确定要删除组织 "${org.name}" 吗？该组织下的用户将取消关联。`, '删除确认', {
       type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',

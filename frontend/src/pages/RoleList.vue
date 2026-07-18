@@ -2,7 +2,8 @@
 import { ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Lock } from '@element-plus/icons-vue'
-import { listRoles, createRole, updateRole, deleteRole, listPermissions, getRolePermissions, setRolePermissions, getRoleObjectPermissions, setRoleObjectPermissions, listCollections, listMenus } from '../api'
+import { listRoles, createRole, updateRole, deleteRole, listPermissions, getRolePermissions, setRolePermissions, getRoleObjectPermissions, setRoleObjectPermissions, listCollections, listMenus, getUserPermissions } from '../api'
+import { useAuthStore } from '../stores/auth'
 
 const loading = ref(false)
 const roles = ref<any[]>([])
@@ -104,6 +105,10 @@ async function fetchCollections() {
 }
 
 async function openCreate() {
+  if (!useAuthStore().hasPermission('role:write')) {
+    ElMessage.warning('无权限：暂无角色创建权限')
+    return
+  }
   dialogTitle.value = '创建角色'
   editingRole.value = null
   activeTab.value = 'basic'
@@ -117,6 +122,10 @@ async function openCreate() {
 }
 
 async function openEdit(role: any) {
+  if (!useAuthStore().hasPermission('role:write')) {
+    ElMessage.warning('无权限：暂无角色编辑权限')
+    return
+  }
   dialogTitle.value = '编辑角色'
   editingRole.value = role
   activeTab.value = 'basic'
@@ -213,6 +222,13 @@ async function handleSave() {
       await setRoleObjectPermissions(roleId, 'collection', objPerms)
     }
 
+    // 刷新当前用户的权限缓存
+    const authStore = useAuthStore()
+    try {
+      const permResp = await getUserPermissions()
+      authStore.setPermissions(permResp.data?.permissions || [])
+    } catch { /* 非当前用户修改权限时忽略 */ }
+
     ElMessage.success(editingRole.value ? '角色更新成功' : '角色创建成功')
     dialogVisible.value = false
     fetchRoles()
@@ -224,6 +240,10 @@ async function handleSave() {
 }
 
 async function handleDelete(role: any) {
+  if (!useAuthStore().hasPermission('role:write')) {
+    ElMessage.warning('无权限：暂无角色删除权限')
+    return
+  }
   if (role.is_system) {
     ElMessage.warning('系统预置角色不可删除')
     return

@@ -98,7 +98,8 @@ func (r *MenuRepo) Delete(id uint) error {
 }
 
 // FindVisibleByPermissionCodes 根据用户的权限 code 列表获取可见菜单。
-func (r *MenuRepo) FindVisibleByPermissionCodes(codes []string) ([]Menu, error) {
+// 当 admin=true 时忽略 permission_code 过滤，返回所有菜单。
+func (r *MenuRepo) FindVisibleByPermissionCodes(codes []string, admin bool) ([]Menu, error) {
 	sqlStr, args, _ := sq.Select(menuCols...).From(TableMenus).OrderBy("sort_order ASC, id ASC").ToSql()
 	rows, err := r.db.Query(sqlStr, args...)
 	if err != nil {
@@ -124,9 +125,10 @@ func (r *MenuRepo) FindVisibleByPermissionCodes(codes []string) ([]Menu, error) 
 	}
 
 	// 过滤：permission_code 为空（公开）或在用户权限列表中
+	// admin 用户忽略 permission_code 过滤，可见所有菜单
 	menuMap := make(map[uint]*Menu)
 	for i := range allMenus {
-		if allMenus[i].PermissionCode != "" && !permSet[allMenus[i].PermissionCode] {
+		if !admin && allMenus[i].PermissionCode != "" && !permSet[allMenus[i].PermissionCode] {
 			continue
 		}
 		menuMap[allMenus[i].ID] = &allMenus[i]

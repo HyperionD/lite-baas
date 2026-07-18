@@ -1,6 +1,7 @@
 package rbac
 
 import (
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"lite-baas/internal/baas"
 	appErr "lite-baas/pkg/errors"
+	"lite-baas/pkg/httpresp"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -113,7 +115,9 @@ func AuthMiddleware(userRepo *UserRepo, permRepo *PermissionRepo, cfg *baas.Conf
 		// 加载用户权限（从 DB 实时查询）
 		permissions, err := permRepo.GetUserPermissions(uint(userID))
 		if err != nil {
-			permissions = []string{}
+			log.Printf("[auth] 加载用户权限失败 (userID=%d): %v", userID, err)
+			httpresp.RespondError(c, appErr.Internal("加载用户权限失败，请稍后重试"))
+			return
 		}
 		c.Set("permissions", permissions)
 
@@ -123,8 +127,8 @@ func AuthMiddleware(userRepo *UserRepo, permRepo *PermissionRepo, cfg *baas.Conf
 
 // GenerateToken 生成 JWT token。
 // 可传入自定义过期小时数（expireHours），否则从 cfg 读取。
-// permissions 为用户的权限列表，写入 JWT 供后续快速校验。
-func GenerateToken(user *User, cfg *baas.Config, permissions []string, expireHours ...int) (string, int64, error) {
+// 注意：权限从 DB 实时查询，不写入 JWT。
+func GenerateToken(user *User, cfg *baas.Config, _ []string, expireHours ...int) (string, int64, error) {
 	hours := 24
 	if len(expireHours) > 0 && expireHours[0] > 0 {
 		hours = expireHours[0]
@@ -138,11 +142,10 @@ func GenerateToken(user *User, cfg *baas.Config, permissions []string, expireHou
 	expiresIn := int64(time.Duration(hours) * time.Hour / time.Second)
 
 	claims := jwt.MapClaims{
-		"sub":         strconv.FormatUint(uint64(user.ID), 10),
-		"username":    user.Username,
-		"iat":         time.Now().Unix(),
-		"exp":         expiresAt.Unix(),
-		"permissions": permissions,
+		"sub":      strconv.FormatUint(uint64(user.ID), 10),
+		"username": user.Username,
+		"iat":      time.Now().Unix(),
+		"exp":      expiresAt.Unix(),
 	}
 	if user.OrganizationID != nil {
 		claims["org_id"] = *user.OrganizationID

@@ -1,6 +1,7 @@
 package rbac
 
 import (
+	"fmt"
 	"strconv"
 
 	appErr "lite-baas/pkg/errors"
@@ -73,6 +74,15 @@ func (h *PermissionHandler) SetRolePermissions(c *gin.Context) {
 	httpresp.Success(c, req.Codes)
 }
 
+var knownObjectTypes = map[string]bool{
+	"collection": true,
+}
+
+var knownActions = map[string]bool{
+	"read":  true,
+	"write": true,
+}
+
 // GetRoleObjectPermissions 获取角色的对象级权限 GET /api/v1/roles/:rid/object-permissions/:type
 func (h *PermissionHandler) GetRoleObjectPermissions(c *gin.Context) {
 	rid, err := strconv.ParseUint(c.Param("rid"), 10, 64)
@@ -83,6 +93,10 @@ func (h *PermissionHandler) GetRoleObjectPermissions(c *gin.Context) {
 	objectType := c.Param("type")
 	if objectType == "" {
 		httpresp.RespondError(c, appErr.BadRequest("缺少资源类型"))
+		return
+	}
+	if !knownObjectTypes[objectType] {
+		httpresp.RespondError(c, appErr.BadRequest(fmt.Sprintf("不支持的资源类型: %s", objectType)))
 		return
 	}
 
@@ -106,6 +120,10 @@ func (h *PermissionHandler) SetRoleObjectPermissions(c *gin.Context) {
 		httpresp.RespondError(c, appErr.BadRequest("缺少资源类型"))
 		return
 	}
+	if !knownObjectTypes[objectType] {
+		httpresp.RespondError(c, appErr.BadRequest(fmt.Sprintf("不支持的资源类型: %s", objectType)))
+		return
+	}
 
 	var req struct {
 		Permissions []ObjectPermissionInput `json:"permissions"`
@@ -119,6 +137,14 @@ func (h *PermissionHandler) SetRoleObjectPermissions(c *gin.Context) {
 		req.Permissions = []ObjectPermissionInput{}
 	}
 
+	// 校验 action 值
+	for _, p := range req.Permissions {
+		if !knownActions[p.Action] {
+			httpresp.RespondError(c, appErr.ValidationError("无效的权限操作", fmt.Sprintf("'%s' 不是有效的操作（read/write）", p.Action)))
+			return
+		}
+	}
+
 	if err := h.permRepo.SetObjectPermissions(uint(rid), objectType, req.Permissions); err != nil {
 		httpresp.RespondError(c, appErr.Internal("设置对象级权限失败"))
 		return
@@ -128,8 +154,16 @@ func (h *PermissionHandler) SetRoleObjectPermissions(c *gin.Context) {
 
 // GetUserPermissions 获取当前用户权限 GET /api/v1/me/permissions
 func (h *PermissionHandler) GetUserPermissions(c *gin.Context) {
-	userID, _ := c.Get("user_id")
-	uid := userID.(uint)
+	userID, exists := c.Get("user_id")
+	if !exists {
+		httpresp.RespondError(c, appErr.Unauthorized("未认证"))
+		return
+	}
+	uid, ok := userID.(uint)
+	if !ok {
+		httpresp.RespondError(c, appErr.Internal("用户身份信息异常"))
+		return
+	}
 
 	codes, err := h.permRepo.GetUserPermissions(uid)
 	if err != nil {

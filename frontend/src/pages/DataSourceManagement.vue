@@ -5,6 +5,7 @@ import { Plus, Delete, Edit, Connection } from '@element-plus/icons-vue'
 import {
   listDataSources, createDataSource, updateDataSource, deleteDataSource, testDataSource,
 } from '../api'
+import { useAuthStore } from '../stores/auth'
 
 const list = ref<any[]>([])
 const loading = ref(false)
@@ -30,6 +31,10 @@ async function fetchList() {
 }
 
 function openCreate() {
+  if (!useAuthStore().hasPermission('datasource:write')) {
+    ElMessage.warning('无权限：暂无数据源创建权限')
+    return
+  }
   isEdit.value = false
   form.value = { id: 0, name: '', driver: 'mysql', host: '', port: 3306,
     db_name: '', username: '', password: '', ssl_mode: 'disable', conn_params: '' }
@@ -37,6 +42,10 @@ function openCreate() {
 }
 
 function openEdit(row: any) {
+  if (!useAuthStore().hasPermission('datasource:write')) {
+    ElMessage.warning('无权限：暂无数据源编辑权限')
+    return
+  }
   isEdit.value = true
   form.value = { ...row, password: '' }
   dialogVisible.value = true
@@ -69,6 +78,10 @@ async function testConn(row: any) {
 }
 
 async function remove(row: any) {
+  if (!useAuthStore().hasPermission('datasource:write')) {
+    ElMessage.warning('无权限：暂无数据源删除权限')
+    return
+  }
   try {
     await ElMessageBox.confirm(`确认删除数据源「${row.name}」？`, '提示', { type: 'warning' })
     await deleteDataSource(row.id)

@@ -145,7 +145,13 @@ func seedAdminRoleIfMissing(db *sql.DB) {
 	var roleID int64
 	err := db.QueryRow("SELECT id FROM "+TableRoles+" WHERE slug = 'admin'").Scan(&roleID)
 	if err == nil {
-		// 角色已存在，补充所有权限
+		// 角色已存在，检查是否已有权限绑定
+		var permCount int
+		db.QueryRow("SELECT COUNT(*) FROM role_permissions WHERE role_id = ?", roleID).Scan(&permCount)
+		if permCount > 0 {
+			return // 已初始化，跳过
+		}
+		// 角色存在但无权限（旧数据），补充所有权限
 		seedAdminPermissions(db, roleID)
 		return
 	}

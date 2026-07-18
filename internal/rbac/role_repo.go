@@ -115,6 +115,29 @@ func (r *RoleRepo) Delete(id uint) error {
 	return err
 }
 
+// ExistsByIDs 检查指定 ID 的角色是否全部存在。
+func (r *RoleRepo) ExistsByIDs(ids []uint) (bool, error) {
+	if len(ids) == 0 {
+		return true, nil
+	}
+	// 构建占位符
+	query := "SELECT COUNT(*) FROM " + TableRoles + " WHERE id IN ("
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		if i > 0 {
+			query += ","
+		}
+		query += "?"
+		args[i] = id
+	}
+	query += ")"
+	var count int
+	if err := r.db.QueryRow(query, args...).Scan(&count); err != nil {
+		return false, err
+	}
+	return count == len(ids), nil
+}
+
 func (r *RoleRepo) loadOrg(orgID uint) (*Organization, error) {
 	o := &Organization{}
 	err := r.db.QueryRow(

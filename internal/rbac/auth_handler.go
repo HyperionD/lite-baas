@@ -13,17 +13,19 @@ import (
 
 // AuthHandler 认证相关的 HTTP 处理器。
 type AuthHandler struct {
-	userRepo *UserRepo
-	permRepo *PermissionRepo
-	cfg      *baas.Config
+	userRepo     *UserRepo
+	permRepo     *PermissionRepo
+	userRoleRepo *UserRoleRepo
+	cfg          *baas.Config
 }
 
 // NewAuthHandler 创建 AuthHandler 实例。
-func NewAuthHandler(userRepo *UserRepo, permRepo *PermissionRepo, cfg *baas.Config) *AuthHandler {
+func NewAuthHandler(userRepo *UserRepo, permRepo *PermissionRepo, userRoleRepo *UserRoleRepo, cfg *baas.Config) *AuthHandler {
 	return &AuthHandler{
-		userRepo: userRepo,
-		permRepo: permRepo,
-		cfg:      cfg,
+		userRepo:     userRepo,
+		permRepo:     permRepo,
+		userRoleRepo: userRoleRepo,
+		cfg:          cfg,
 	}
 }
 
@@ -118,28 +120,8 @@ func (h *AuthHandler) Me(c *gin.Context) {
 }
 
 // getUserRoles 获取用户的角色详情。
-// 从 PermissionRepo 的 DB 实例查询（共享同一连接池）。
 func (h *AuthHandler) getUserRoles(userID uint) ([]Role, error) {
-	sqlStr := `SELECT r.id, r.name, r.slug, r.description, r.is_system, r.organization_id, r.created_at, r.updated_at
-		FROM roles r JOIN user_roles ur ON ur.role_id = r.id WHERE ur.user_id = ?`
-	rows, err := h.permRepo.db.Query(sqlStr, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var roles []Role
-	for rows.Next() {
-		var role Role
-		if err := rows.Scan(&role.ID, &role.Name, &role.Slug, &role.Description, &role.IsSystem, &role.OrganizationID, &role.CreatedAt, &role.UpdatedAt); err != nil {
-			return nil, err
-		}
-		roles = append(roles, role)
-	}
-	if roles == nil {
-		roles = []Role{}
-	}
-	return roles, rows.Err()
+	return h.userRoleRepo.GetUserRolesWithDetails(userID)
 }
 
 // Register 注册用户 POST /api/v1/auth/register

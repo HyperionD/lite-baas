@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { useAuthStore } from '../stores/auth'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -38,7 +39,6 @@ router.beforeEach(async (to, _from, next) => {
       return
     }
 
-    const { useAuthStore } = await import('../stores/auth')
     const authStore = useAuthStore()
     if (!authStore.user || authStore.permissions.length === 0) {
       try {

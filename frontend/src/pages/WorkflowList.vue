@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listWorkflows, createWorkflow, publishWorkflow, deleteWorkflow } from '../api'
+import { useAuthStore } from '../stores/auth'
 import { formatTime } from '../utils/time'
 
 const router = useRouter()
@@ -22,6 +23,10 @@ async function fetchList() {
 }
 
 function openCreateDialog() {
+  if (!useAuthStore().hasPermission('workflow:write')) {
+    ElMessage.warning('无权限：暂无流程创建权限')
+    return
+  }
   form.value = { name: '', slug: '', description: '' }
   dialogVisible.value = true
 }
@@ -52,6 +57,10 @@ async function handlePublish(id: number) {
 }
 
 async function handleDelete(id: number) {
+  if (!useAuthStore().hasPermission('workflow:write')) {
+    ElMessage.warning('无权限：暂无流程删除权限')
+    return
+  }
   try {
     await ElMessageBox.confirm('确定要删除此流程吗？', '提示', { type: 'warning' })
     await deleteWorkflow(id)

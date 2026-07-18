@@ -112,7 +112,12 @@ func (h *RoleHandler) Update(c *gin.Context) {
 	if req.Name != nil {
 		role.Name = *req.Name
 	}
-	if req.Slug != nil {
+	if req.Slug != nil && *req.Slug != role.Slug {
+		// 检查 slug 唯一性
+		if existing, _ := h.roleRepo.FindBySlug(*req.Slug); existing != nil && existing.ID != role.ID {
+			httpresp.RespondError(c, appErr.Conflict("角色标识已存在"))
+			return
+		}
 		role.Slug = *req.Slug
 	}
 	if req.Description != nil {

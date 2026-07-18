@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { listAnnouncements, createAnnouncement, updateAnnouncement, deleteAnnouncement } from '../api'
+import { useAuthStore } from '../stores/auth'
 import { formatTime } from '../utils/time'
 
 const loading = ref(false)
@@ -27,6 +28,10 @@ async function fetchList() {
 }
 
 function openCreate() {
+  if (!useAuthStore().hasPermission('announcement:write')) {
+    ElMessage.warning('无权限：暂无公告创建权限')
+    return
+  }
   isEdit.value = false
   editingId.value = 0
   form.value = { title: '', content: '', status: 'draft' }
@@ -34,6 +39,10 @@ function openCreate() {
 }
 
 function openEdit(row: any) {
+  if (!useAuthStore().hasPermission('announcement:write')) {
+    ElMessage.warning('无权限：暂无公告编辑权限')
+    return
+  }
   isEdit.value = true
   editingId.value = row.id
   form.value = { title: row.title, content: row.content, status: row.status }
@@ -57,6 +66,10 @@ async function handleSave() {
 }
 
 async function handleDelete(row: any) {
+  if (!useAuthStore().hasPermission('announcement:write')) {
+    ElMessage.warning('无权限：暂无公告删除权限')
+    return
+  }
   try {
     await ElMessageBox.confirm(`确定删除公告「${row.title}」？`, '提示', { type: 'warning' })
     await deleteAnnouncement(row.id)

@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Document } from '@element-plus/icons-vue'
 import { listPages, createPage, deletePage } from '../api'
+import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
 
@@ -37,6 +38,10 @@ function formatCompCount(page: any): string {
 }
 
 function openCreate() {
+  if (!useAuthStore().hasPermission('page:write')) {
+    ElMessage.warning('无权限：暂无页面创建权限')
+    return
+  }
   form.value = { name: '', slug: '', description: '' }
   dialogVisible.value = true
 }
@@ -63,6 +68,10 @@ async function handleCreate() {
 }
 
 async function handleDelete(page: any) {
+  if (!useAuthStore().hasPermission('page:write')) {
+    ElMessage.warning('无权限：暂无页面删除权限')
+    return
+  }
   try {
     await ElMessageBox.confirm(`确定要删除页面 "${page.name}" 吗？`, '删除确认', {
       type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',

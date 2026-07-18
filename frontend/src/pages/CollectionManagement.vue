@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh, Delete, Edit, Search } from '@element-plus/icons-vue'
 import ImportCollectionDialog from '../components/ImportCollectionDialog.vue'
+import { useAuthStore } from '../stores/auth'
 import {
   listCollections, createCollection, getCollection, updateCollection, deleteCollection,
   addField, updateField, deleteField,
@@ -97,6 +98,14 @@ async function handleCreateCollection() {
   }
 }
 
+function handleCreateCollectionClick() {
+  if (!useAuthStore().hasPermission('collection:write')) {
+    ElMessage.warning('无权限：暂无数据表创建权限')
+    return
+  }
+  createDialogVisible.value = true
+}
+
 function resetCreateForm() {
   createForm.value = {
     table_name: '', api_slug: '', description: '',
@@ -118,6 +127,10 @@ const editingCollectionId = ref<number | null>(null)
 const editNewField = ref({ name: '', field_type: 'text', default_value: '' })
 
 function openEditDialog(col: any) {
+  if (!useAuthStore().hasPermission('collection:write')) {
+    ElMessage.warning('无权限：暂无数据表编辑权限')
+    return
+  }
   editingCollectionId.value = col.id
   activeCollectionId.value = col.id  // 确保选中该集合
   editForm.value = { api_slug: col.api_slug || '', description: col.description || '' }
@@ -170,6 +183,10 @@ async function handleUpdateCollection() {
 }
 
 async function handleDeleteCollection(col: any) {
+  if (!useAuthStore().hasPermission('collection:write')) {
+    ElMessage.warning('无权限：暂无数据表删除权限')
+    return
+  }
   try {
     await ElMessageBox.confirm(`确定要删除数据表 "${col.table_name}" 吗？所有数据将丢失。`, '删除确认', {
       type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
@@ -431,7 +448,7 @@ onMounted(() => {
 <template>
   <div class="page-container">
     <div class="page-header">
-      <el-button type="primary" :icon="Plus" @click="createDialogVisible = true">创建数据表</el-button>
+      <el-button type="primary" :icon="Plus" @click="handleCreateCollectionClick">创建数据表</el-button>
     </div>
     <div class="page-body">
     <div class="cm-body">

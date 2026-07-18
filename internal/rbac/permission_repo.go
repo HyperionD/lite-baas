@@ -96,10 +96,21 @@ func (r *PermissionRepo) SetRolePermissions(roleID uint, codes []string) error {
 		return err
 	}
 	for _, code := range codes {
-		if _, err := tx.Exec("INSERT INTO role_permissions (role_id, permission_code) VALUES (?, ?)", roleID, code); err != nil {
-			return err
+		if _, err := tx.Exec("INSERT OR IGNORE INTO role_permissions (role_id, permission_code) VALUES (?, ?)", roleID, code); err != nil {
+		return err
 		}
 	}
+
+	// 如果授予了 collection:write，清理该角色的集合对象级权限（不再需要）
+	for _, code := range codes {
+		if code == "collection:write" {
+			if _, err := tx.Exec("DELETE FROM object_permissions WHERE role_id = ? AND object_type = ?", roleID, "collection"); err != nil {
+				return err
+			}
+			break
+		}
+	}
+
 	return tx.Commit()
 }
 
@@ -176,7 +187,7 @@ func (r *PermissionRepo) SetObjectPermissions(roleID uint, objectType string, pe
 	}
 	for _, p := range perms {
 		if _, err := tx.Exec(
-			"INSERT INTO object_permissions (role_id, object_type, object_identifier, action) VALUES (?, ?, ?, ?)",
+			"INSERT OR IGNORE INTO object_permissions (role_id, object_type, object_identifier, action) VALUES (?, ?, ?, ?)",
 			roleID, objectType, p.ObjectIdentifier, p.Action,
 		); err != nil {
 			return err

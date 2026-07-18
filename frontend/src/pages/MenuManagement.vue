@@ -3,6 +3,7 @@ import { ref, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { listMenus, createMenu, updateMenu, deleteMenu, listPages } from '../api'
+import { useAuthStore } from '../stores/auth'
 
 const loading = ref(false)
 const menus = ref<any[]>([])
@@ -55,6 +56,10 @@ function buildTree(flatList: any[]): any[] {
 }
 
 function openCreate(parentId?: number | null) {
+  if (!useAuthStore().hasPermission('menu:write')) {
+    ElMessage.warning('无权限：暂无菜单创建权限')
+    return
+  }
   dialogTitle.value = '创建菜单'
   editingMenu.value = null
   pathMode.value = 'app'
@@ -73,6 +78,10 @@ watch(() => form.value.name, (name) => {
 })
 
 function openEdit(menu: any) {
+  if (!useAuthStore().hasPermission('menu:write')) {
+    ElMessage.warning('无权限：暂无菜单编辑权限')
+    return
+  }
   dialogTitle.value = '编辑菜单'
   editingMenu.value = menu
   fetchPages()
@@ -121,6 +130,10 @@ async function handleSave() {
 }
 
 async function handleDelete(menu: any) {
+  if (!useAuthStore().hasPermission('menu:write')) {
+    ElMessage.warning('无权限：暂无菜单删除权限')
+    return
+  }
   try {
     await ElMessageBox.confirm(`确定要删除菜单 "${menu.name}" 吗？`, '删除确认', {
       type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
@@ -162,7 +175,6 @@ onMounted(() => {
     </div>
     <div class="page-body">
       <el-table v-loading="loading" :data="menus" row-key="id" stripe border style="width:100%"
-      default-expand-all
       :tree-props="{ children: 'children', hasChildren: (row: any) => row.children && row.children.length > 0 }">
       <el-table-column prop="name" label="菜单名称" min-width="160" />
       <el-table-column prop="path" label="路径" min-width="140">

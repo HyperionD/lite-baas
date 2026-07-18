@@ -16,13 +16,15 @@ import (
 type UserHandler struct {
 	userRepo     *UserRepo
 	userRoleRepo *UserRoleRepo
+	roleRepo     *RoleRepo
 }
 
 // NewUserHandler 创建 UserHandler 实例。
-func NewUserHandler(userRepo *UserRepo, userRoleRepo *UserRoleRepo) *UserHandler {
+func NewUserHandler(userRepo *UserRepo, userRoleRepo *UserRoleRepo, roleRepo *RoleRepo) *UserHandler {
 	return &UserHandler{
 		userRepo:     userRepo,
 		userRoleRepo: userRoleRepo,
+		roleRepo:     roleRepo,
 	}
 }
 
@@ -194,6 +196,19 @@ func (h *UserHandler) SetRoles(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpresp.RespondError(c, err)
 		return
+	}
+
+	// 校验角色是否存在
+	if len(req.RoleIDs) > 0 {
+		ok, err := h.roleRepo.ExistsByIDs(req.RoleIDs)
+		if err != nil {
+			httpresp.RespondError(c, appErr.Internal("校验角色失败"))
+			return
+		}
+		if !ok {
+			httpresp.RespondError(c, appErr.BadRequest("部分角色不存在"))
+			return
+		}
 	}
 
 	if err := h.userRoleRepo.SetUserRoles(uint(id), req.RoleIDs); err != nil {

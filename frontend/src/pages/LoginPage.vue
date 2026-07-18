@@ -3,7 +3,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
-import { login } from '../api'
+import { login, getMe } from '../api'
 import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
@@ -41,6 +41,12 @@ async function handleLogin() {
     const { token, user } = loginResp.data
 
     authStore.setAuth(token, user, undefined, rememberMe.value)
+
+    // 登录后加载用户权限
+    try {
+      const meResp = await getMe()
+      authStore.setPermissions(meResp.data?.permissions || [])
+    } catch { /* 权限加载失败不影响登录 */ }
 
     ElMessage.success(`欢迎回来，${user.display_name || user.username}`)
 

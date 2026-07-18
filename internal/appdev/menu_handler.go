@@ -168,7 +168,16 @@ func (h *MenuHandler) GetMyMenus(c *gin.Context) {
 		codes = []string{}
 	}
 
-	menus, err := h.menuRepo.FindVisibleByPermissionCodes(codes)
+	// 拥有 menu:write 的用户可管理菜单，可见所有菜单
+	isAdmin := false
+	for _, code := range codes {
+		if code == "menu:write" {
+			isAdmin = true
+			break
+		}
+	}
+
+	menus, err := h.menuRepo.FindVisibleByPermissionCodes(codes, isAdmin)
 	if err != nil {
 		httpresp.RespondError(c, appErr.Internal("获取菜单失败"))
 		return
