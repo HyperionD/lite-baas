@@ -3,6 +3,8 @@ package rbac
 import (
 	"net/http"
 
+	"lite-baas/internal/baas"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -110,7 +112,7 @@ func RequireDataPermission(repo *PermissionRepo, action string) gin.HandlerFunc 
 		}
 
 		// 对象级检查
-		userID, _ := c.Get("user_id")
+		userID, _ := c.Get(baas.CtxUserID)
 		uid, ok := userID.(uint)
 		if !ok {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{

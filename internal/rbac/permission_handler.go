@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"lite-baas/internal/baas"
 	appErr "lite-baas/pkg/errors"
 	"lite-baas/pkg/httpresp"
 
@@ -154,7 +155,7 @@ func (h *PermissionHandler) SetRoleObjectPermissions(c *gin.Context) {
 
 // GetUserPermissions 获取当前用户权限 GET /api/v1/me/permissions
 func (h *PermissionHandler) GetUserPermissions(c *gin.Context) {
-	userID, exists := c.Get("user_id")
+	userID, exists := c.Get(baas.CtxUserID)
 	if !exists {
 		httpresp.RespondError(c, appErr.Unauthorized("未认证"))
 		return
