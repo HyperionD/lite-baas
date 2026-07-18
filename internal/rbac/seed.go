@@ -263,7 +263,8 @@ func seedSystemMenusIfEmpty(db *sql.DB) {
 // updateMenuIcons 将现有菜单图标从 Element Plus 名称迁移到 Tabler Icons。
 // 仅当数据库中仍有旧图标名时执行。
 func updateMenuIcons(db *sql.DB) {
-	updates := map[string]string{
+	// 按旧图标名批量迁移
+	iconUpdates := map[string]string{
 		"Collection":   "IconDatabase",
 		"Document":     "IconFile",
 		"Share":        "IconRoute",
@@ -287,10 +288,23 @@ func updateMenuIcons(db *sql.DB) {
 		"Clock":        "IconClock",
 	}
 
-	for oldIcon, newIcon := range updates {
+	for oldIcon, newIcon := range iconUpdates {
 		_, err := db.Exec("UPDATE menus SET icon = ? WHERE icon = ?", newIcon, oldIcon)
 		if err != nil {
 			log.Printf("[database] 菜单图标迁移失败 (%s -> %s): %v", oldIcon, newIcon, err)
+		}
+	}
+
+	// 按菜单名覆盖特定图标的精确值（处理旧图标名冲突的情况）
+	nameUpdates := map[string]string{
+		"应用开发": "IconCode",
+		"组织管理": "IconBuildingCommunity",
+		"公告管理": "IconNews",
+	}
+	for name, icon := range nameUpdates {
+		_, err := db.Exec("UPDATE menus SET icon = ? WHERE name = ?", icon, name)
+		if err != nil {
+			log.Printf("[database] 菜单图标按名更新失败 (%s -> %s): %v", name, icon, err)
 		}
 	}
 }

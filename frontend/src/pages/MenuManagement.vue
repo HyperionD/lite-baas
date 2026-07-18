@@ -233,7 +233,7 @@ const iconOptions: IconOption[] = [
   { component: IconRobot, name: 'IconRobot', label: '机器人' },
   { component: IconEngine, name: 'IconEngine', label: '引擎' },
   { component: IconCrane, name: 'IconCrane', label: '起重机' },
-  { component: IconConveyor, name: 'IconConveyor', label: '传送带' },
+  { component: IconBuildingFactory, name: 'IconBuildingFactory', label: '工厂' },
   { component: IconWindmill, name: 'IconWindmill', label: '风车' },
   // 多媒体
   { component: IconPhoto, name: 'IconPhoto', label: '图片' },
