@@ -98,7 +98,7 @@ func (h *CollectionHandler) Create(c *gin.Context) {
 		if !hasID && req.AutoAddID {
 			log.Printf("[collection] 表 %s 缺少 id 列，正在自动添加...", req.SourceTable)
 			_, err := client.DB.Exec(
-				fmt.Sprintf("ALTER TABLE %s ADD COLUMN id %s",
+				fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s",
 					client.Dialect.QuoteIdent(req.SourceTable),
 					client.Dialect.AutoIncrementPK(),
 				),
